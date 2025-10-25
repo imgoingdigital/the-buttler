@@ -97,7 +97,7 @@ namespace Buttler
         {
             var dialog = new Views.AppSettingsDialog
             {
-                Owner = this
+                Owner = this.IsVisible ? this : null
             };
 
             if (dialog.ShowDialog() == true)
@@ -171,9 +171,51 @@ namespace Buttler
         private async void Exit_Click(object sender, RoutedEventArgs e)
         {
             // Actually close the application
-            await _viewModel.CleanupAsync();
+            try
+            {
+                await _viewModel.CleanupAsync();
+            }
+            catch (Exception)
+            {
+;
+            }
             notifyIcon.Dispose();
             Application.Current.Shutdown();
+        }
+
+        private void MinimizeToTray_Click(object sender, RoutedEventArgs e)
+        {
+            Hide();
+            
+            var appSettingsService = new Services.AppSettingsService();
+            var appSettings = appSettingsService.LoadSettings();
+            
+            if (appSettings.ShowTrayNotifications)
+            {
+                notifyIcon.ShowBalloonTip(
+                    "Buttler Minimized",
+                    "Buttler is running in the system tray. Double-click to restore.",
+                    Hardcodet.Wpf.TaskbarNotification.BalloonIcon.Info);
+            }
+        }
+
+        private void About_Click(object sender, RoutedEventArgs e)
+        {
+            MessageBox.Show(
+                "Buttler - Game Server Manager\n\n" +
+                "Version: 1.0.0\n" +
+                "Platform: .NET 8 / WPF\n\n" +
+                "A modern game server management tool with Discord integration.\n\n" +
+                "Features:\n" +
+                "• Start/Stop game servers\n" +
+                "• Discord bot control\n" +
+                "• Port monitoring\n" +
+                "• System tray integration\n" +
+                "• Multi-server support\n\n" +
+                "© 2024 - Built with ❤️",
+                "About Buttler",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
         }
 
         private void BotToken_PasswordChanged(object sender, RoutedEventArgs e)

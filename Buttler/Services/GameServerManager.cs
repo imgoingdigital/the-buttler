@@ -54,6 +54,44 @@ namespace Buttler.Services
                 server.ServerPort = _portMonitor.DetectPortFromConfig(server);
             }
 
+            // If Seven Days to Die, try to load additional config values
+            if (server.ServerType == ServerType.SevenDaysToDie)
+            {
+                try
+                {
+                    // Prefer explicit working directory, otherwise fall back to executable folder
+                    var cfgDir = server.WorkingDirectory;
+                    if (string.IsNullOrWhiteSpace(cfgDir) && !string.IsNullOrWhiteSpace(server.ExecutablePath))
+                        cfgDir = Path.GetDirectoryName(server.ExecutablePath);
+
+                    if (!string.IsNullOrWhiteSpace(cfgDir) && Directory.Exists(cfgDir))
+                    {
+                        var cfg = _portMonitor.ReadSevenDaysToDieConfig(cfgDir);
+                        if (cfg != null)
+                        {
+                            if (string.IsNullOrWhiteSpace(server.ServerName) && !string.IsNullOrWhiteSpace(cfg.ServerName))
+                                server.ServerName = cfg.ServerName;
+                            if (string.IsNullOrWhiteSpace(server.ServerDescription) && !string.IsNullOrWhiteSpace(cfg.ServerDescription))
+                                server.ServerDescription = cfg.ServerDescription;
+                            if (string.IsNullOrWhiteSpace(server.ServerWebsiteURL) && !string.IsNullOrWhiteSpace(cfg.ServerWebsiteURL))
+                                server.ServerWebsiteURL = cfg.ServerWebsiteURL;
+                            if (string.IsNullOrWhiteSpace(server.ServerPassword) && !string.IsNullOrWhiteSpace(cfg.ServerPassword))
+                                server.ServerPassword = cfg.ServerPassword;
+                            if (string.IsNullOrWhiteSpace(server.Region) && !string.IsNullOrWhiteSpace(cfg.Region))
+                                server.Region = cfg.Region;
+                            if (string.IsNullOrWhiteSpace(server.GameWorld) && !string.IsNullOrWhiteSpace(cfg.GameWorld))
+                                server.GameWorld = cfg.GameWorld;
+                            if (string.IsNullOrWhiteSpace(server.GameDifficulty) && !string.IsNullOrWhiteSpace(cfg.GameDifficulty))
+                                server.GameDifficulty = cfg.GameDifficulty;
+                        }
+                    }
+                }
+                catch
+                {
+                    // Ignore config load errors
+                }
+            }
+
             _servers.Add(server);
             SaveServers();
             Log($"Server '{server.Name}' registered.");
@@ -81,6 +119,43 @@ namespace Buttler.Services
             existing.EnableLaunching = server.EnableLaunching;
             existing.EnableDiscordReporting = server.EnableDiscordReporting;
             existing.ServerPassword = server.ServerPassword;
+
+            // If Seven Days to Die, attempt to refresh config values if fields are empty
+            if (existing.ServerType == ServerType.SevenDaysToDie)
+            {
+                try
+                {
+                    var cfgDir = existing.WorkingDirectory;
+                    if (string.IsNullOrWhiteSpace(cfgDir) && !string.IsNullOrWhiteSpace(existing.ExecutablePath))
+                        cfgDir = Path.GetDirectoryName(existing.ExecutablePath);
+
+                    if (!string.IsNullOrWhiteSpace(cfgDir) && Directory.Exists(cfgDir))
+                    {
+                        var cfg = _portMonitor.ReadSevenDaysToDieConfig(cfgDir);
+                        if (cfg != null)
+                        {
+                            if (string.IsNullOrWhiteSpace(existing.ServerName) && !string.IsNullOrWhiteSpace(cfg.ServerName))
+                                existing.ServerName = cfg.ServerName;
+                            if (string.IsNullOrWhiteSpace(existing.ServerDescription) && !string.IsNullOrWhiteSpace(cfg.ServerDescription))
+                                existing.ServerDescription = cfg.ServerDescription;
+                            if (string.IsNullOrWhiteSpace(existing.ServerWebsiteURL) && !string.IsNullOrWhiteSpace(cfg.ServerWebsiteURL))
+                                existing.ServerWebsiteURL = cfg.ServerWebsiteURL;
+                            if (string.IsNullOrWhiteSpace(existing.ServerPassword) && !string.IsNullOrWhiteSpace(cfg.ServerPassword))
+                                existing.ServerPassword = cfg.ServerPassword;
+                            if (string.IsNullOrWhiteSpace(existing.Region) && !string.IsNullOrWhiteSpace(cfg.Region))
+                                existing.Region = cfg.Region;
+                            if (string.IsNullOrWhiteSpace(existing.GameWorld) && !string.IsNullOrWhiteSpace(cfg.GameWorld))
+                                existing.GameWorld = cfg.GameWorld;
+                            if (string.IsNullOrWhiteSpace(existing.GameDifficulty) && !string.IsNullOrWhiteSpace(cfg.GameDifficulty))
+                                existing.GameDifficulty = cfg.GameDifficulty;
+                        }
+                    }
+                }
+                catch
+                {
+                    // ignore
+                }
+            }
 
             SaveServers();
             Log($"Server '{server.Name}' updated.");
@@ -124,7 +199,7 @@ namespace Buttler.Services
                     $"Server '{server.Name}' is in monitor-only mode. Launching is disabled.");
             }
 
-            // Port conflict check
+            // Port conflict check - do this BEFORE marking as running
             if (server.UsePortMonitoring && server.ServerPort.HasValue)
             {
                 if (_portMonitor.IsPortInUse(server.ServerPort.Value))
@@ -141,6 +216,10 @@ namespace Buttler.Services
 
             try
             {
+                // IMMEDIATELY mark as running to prevent duplicate starts
+                server.IsRunning = true;
+                SaveServers();
+                
                 var isBatchFile = server.ExecutablePath.EndsWith(".bat", StringComparison.OrdinalIgnoreCase) ||
                                  server.ExecutablePath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase);
 
@@ -150,7 +229,8 @@ namespace Buttler.Services
                         ? Path.GetDirectoryName(server.ExecutablePath) 
                         : server.WorkingDirectory,
                     UseShellExecute = false,
-                    CreateNoWindow = false
+                    CreateNoWindow = true,  // Hide console window
+                    WindowStyle = ProcessWindowStyle.Hidden  // Additional safeguard
                 };
 
                 // Handle batch files differently - they spawn child processes
@@ -158,8 +238,6 @@ namespace Buttler.Services
                 {
                     processStartInfo.FileName = "cmd.exe";
                     processStartInfo.Arguments = $"/c \"{server.ExecutablePath}\" {server.Arguments}";
-                    processStartInfo.CreateNoWindow = false;
-                    processStartInfo.UseShellExecute = false;
                     
                     // Force port monitoring for batch files
                     if (!server.UsePortMonitoring)
@@ -176,7 +254,6 @@ namespace Buttler.Services
                 var process = Process.Start(processStartInfo);
                 if (process != null)
                 {
-                    server.IsRunning = true;
                     server.ProcessId = process.Id;
                     server.LastStarted = DateTime.Now;
                     
@@ -187,23 +264,45 @@ namespace Buttler.Services
                     }
 
                     SaveServers();
-                    Log($"Server '{server.Name}' started (PID: {process.Id}){(isBatchFile ? " via batch file" : "")}");
+                    Log($"Server '{server.Name}' started (PID: {process.Id}){(isBatchFile ? " via batch file" : "")} [Hidden Mode]");
                     
-                    // If port monitoring is enabled, wait a bit and check port
+                    // If port monitoring is enabled, verify the port opens
                     if (server.UsePortMonitoring && server.ServerPort.HasValue)
                     {
                         _ = Task.Run(async () =>
                         {
-                            await Task.Delay(5000); // Wait longer for server to initialize
+                            // Wait for server to initialize
+                            await Task.Delay(5000);
+                            
+                            // Verify the port is actually open
+                            bool portOpen = _portMonitor.IsPortOpenLocalhost(server.ServerPort.Value);
+                            if (!portOpen)
+                            {
+                                // Server may have failed to start
+                                Log($"?? Warning: Server '{server.Name}' started but port {server.ServerPort.Value} is not open yet.");
+                            }
+                            
                             await UpdateConnectionStatusAsync(server);
                         });
                     }
 
                     ServerStarted?.Invoke(this, server);
                 }
+                else
+                {
+                    // Process failed to start, revert IsRunning
+                    server.IsRunning = false;
+                    SaveServers();
+                    throw new InvalidOperationException("Failed to start process.");
+                }
             }
             catch (Exception ex)
             {
+                // If something went wrong, ensure IsRunning is false
+                server.IsRunning = false;
+                server.ProcessId = null;
+                SaveServers();
+                
                 OnError($"Failed to start server '{server.Name}': {ex.Message}");
                 throw;
             }
@@ -468,6 +567,9 @@ namespace Buttler.Services
                         }
 
                         Log($"Loaded {_servers.Count} server(s) from configuration.");
+
+                        // Attempt to load config values for existing servers
+                        TryLoadConfigsForExistingServers();
                     }
                 }
             }
@@ -486,6 +588,51 @@ namespace Buttler.Services
         {
             Log($"ERROR: {message}");
             ErrorOccurred?.Invoke(this, message);
+        }
+
+        private void TryLoadConfigsForExistingServers()
+        {
+            foreach (var server in _servers)
+            {
+                if (server.ServerType != ServerType.SevenDaysToDie)
+                    continue;
+
+                var cfgDir = server.WorkingDirectory;
+                if (string.IsNullOrWhiteSpace(cfgDir) && !string.IsNullOrWhiteSpace(server.ExecutablePath))
+                    cfgDir = Path.GetDirectoryName(server.ExecutablePath);
+
+                if (string.IsNullOrWhiteSpace(cfgDir) || !Directory.Exists(cfgDir))
+                    continue;
+
+                try
+                {
+                    var cfg = _portMonitor.ReadSevenDaysToDieConfig(cfgDir);
+                    if (cfg != null)
+                    {
+                        if (string.IsNullOrWhiteSpace(server.ServerName) && !string.IsNullOrWhiteSpace(cfg.ServerName))
+                            server.ServerName = cfg.ServerName;
+                        if (string.IsNullOrWhiteSpace(server.ServerDescription) && !string.IsNullOrWhiteSpace(cfg.ServerDescription))
+                            server.ServerDescription = cfg.ServerDescription;
+                        if (string.IsNullOrWhiteSpace(server.ServerWebsiteURL) && !string.IsNullOrWhiteSpace(cfg.ServerWebsiteURL))
+                            server.ServerWebsiteURL = cfg.ServerWebsiteURL;
+                        if (string.IsNullOrWhiteSpace(server.ServerPassword) && !string.IsNullOrWhiteSpace(cfg.ServerPassword))
+                            server.ServerPassword = cfg.ServerPassword;
+                        if (string.IsNullOrWhiteSpace(server.Region) && !string.IsNullOrWhiteSpace(cfg.Region))
+                            server.Region = cfg.Region;
+                        if (string.IsNullOrWhiteSpace(server.GameWorld) && !string.IsNullOrWhiteSpace(cfg.GameWorld))
+                            server.GameWorld = cfg.GameWorld;
+                        if (string.IsNullOrWhiteSpace(server.GameDifficulty) && !string.IsNullOrWhiteSpace(cfg.GameDifficulty))
+                            server.GameDifficulty = cfg.GameDifficulty;
+                    }
+                }
+                catch
+                {
+                    // ignore
+                }
+            }
+
+            // Save after loading values
+            SaveServers();
         }
     }
 }

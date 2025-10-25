@@ -211,19 +211,19 @@ namespace Buttler.Services
                 return;
             }
 
-            var response = "?? **Registered Game Servers**\n????????????????????\n";
+            var response = "**[SERVERS] Registered Game Servers**\n?????????????????????\n";
             foreach (var server in servers)
             {
-                var status = server.IsRunning ? "?? Running" : "? Stopped";
+                var status = server.IsRunning ? "[+] Running" : "[-] Stopped";
                 var lastStarted = server.LastStarted.HasValue 
                     ? $"\nLast started: {server.LastStarted.Value:g}" 
                     : "";
-                var discordReporting = server.EnableDiscordReporting ? " ??" : "";
-                var monitorOnly = !server.EnableLaunching ? " ??? (Monitor Only)" : "";
+                var discordReporting = server.EnableDiscordReporting ? " [D]" : "";
+                var monitorOnly = !server.EnableLaunching ? " [M] (Monitor Only)" : "";
                 response += $"\n**{server.Name}**{discordReporting}{monitorOnly}\n{status}{lastStarted}\n";
             }
 
-            response += "\n\n?? = Discord reporting enabled\n??? = Monitor-only mode";
+            response += "\n\n[D] = Discord reporting enabled\n[M] = Monitor-only mode";
 
             await command.FollowupAsync(response);
             Log($"User {command.User.Username} listed servers");

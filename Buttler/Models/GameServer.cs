@@ -32,6 +32,20 @@ namespace Buttler.Models
         private string _serverPassword;
         private ulong? _statusMessageId;
         private ulong? _statusChannelId;
+        private string _serverName;
+        private string _serverDescription;
+        private string _serverWebsiteUrl;
+        private string _region;
+        private string _gameWorld;
+        private string _gameDifficulty;
+        private DateTime? _lastPlayerSeen;
+        private bool _rconEnabled;
+        private string _rconHost;
+        private int? _rconPort;
+        private string _rconPassword;
+        private string _rconPlayerListCommand;
+        private bool _enableDormantShutdown;
+        private int _dormantShutdownMinutes;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -218,6 +232,132 @@ namespace Buttler.Models
             set { _statusChannelId = value; OnPropertyChanged(); }
         }
 
+        /// <summary>
+        /// Friendly server name used by some games (e.g., Steam server name)
+        /// </summary>
+        public string ServerName
+        {
+            get => _serverName;
+            set { _serverName = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Optional server description
+        /// </summary>
+        public string ServerDescription
+        {
+            get => _serverDescription;
+            set { _serverDescription = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Server website URL (optional)
+        /// </summary>
+        public string ServerWebsiteURL
+        {
+            get => _serverWebsiteUrl;
+            set { _serverWebsiteUrl = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Region or location of the server (e.g., EU/US)
+        /// </summary>
+        public string Region
+        {
+            get => _region;
+            set { _region = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Name of the game world or map
+        /// </summary>
+        public string GameWorld
+        {
+            get => _gameWorld;
+            set { _gameWorld = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Game difficulty or custom setting
+        /// </summary>
+        public string GameDifficulty
+        {
+            get => _gameDifficulty;
+            set { _gameDifficulty = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Last time a player was detected online (UTC)
+        /// </summary>
+        public DateTime? LastPlayerSeen
+        {
+            get => _lastPlayerSeen;
+            set { _lastPlayerSeen = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Enable use of RCON/telnet to query player list
+        /// </summary>
+        public bool RconEnabled
+        {
+            get => _rconEnabled;
+            set { _rconEnabled = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Host for RCON/Telnet connection (optional)
+        /// </summary>
+        public string RconHost
+        {
+            get => _rconHost;
+            set { _rconHost = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Port for RCON/Telnet connection
+        /// </summary>
+        public int? RconPort
+        {
+            get => _rconPort;
+            set { _rconPort = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Password for RCON/Telnet if required
+        /// </summary>
+        public string RconPassword
+        {
+            get => _rconPassword;
+            set { _rconPassword = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Command to request player list via RCON (defaults to "lp")
+        /// </summary>
+        public string RconPlayerListCommand
+        {
+            get => _rconPlayerListCommand;
+            set { _rconPlayerListCommand = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Automatically shutdown the server after configured minutes of dormancy
+        /// </summary>
+        public bool EnableDormantShutdown
+        {
+            get => _enableDormantShutdown;
+            set { _enableDormantShutdown = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Minutes of inactivity before automatic shutdown (default 30)
+        /// </summary>
+        public int DormantShutdownMinutes
+        {
+            get => _dormantShutdownMinutes;
+            set { _dormantShutdownMinutes = value; OnPropertyChanged(); }
+        }
+
         public GameServer()
         {
             _id = Guid.NewGuid().ToString();
@@ -236,6 +376,24 @@ namespace Buttler.Models
             _statusChannelId = null;
             _enableLaunching = true; // Default to enabled
             _enableDiscordReporting = false; // Default to disabled
+            _serverName = string.Empty;
+            _serverDescription = string.Empty;
+            _serverWebsiteUrl = string.Empty;
+            _region = string.Empty;
+            _gameWorld = string.Empty;
+            _gameDifficulty = string.Empty;
+            _lastPlayerSeen = null;
+
+            // RCON defaults
+            _rconEnabled = false;
+            _rconHost = string.Empty;
+            _rconPort = null;
+            _rconPassword = string.Empty;
+            _rconPlayerListCommand = "lp"; // generic default
+
+            // Dormant shutdown defaults
+            _enableDormantShutdown = false;
+            _dormantShutdownMinutes = 30; // default 30 minutes
         }
 
         public GameServer(string name, string executablePath, string arguments, string workingDirectory)
@@ -256,6 +414,24 @@ namespace Buttler.Models
             _statusChannelId = null;
             _enableLaunching = true; // Default to enabled
             _enableDiscordReporting = false; // Default to disabled
+            _serverName = string.Empty;
+            _serverDescription = string.Empty;
+            _serverWebsiteUrl = string.Empty;
+            _region = string.Empty;
+            _gameWorld = string.Empty;
+            _gameDifficulty = string.Empty;
+            _lastPlayerSeen = null;
+
+            // RCON defaults
+            _rconEnabled = false;
+            _rconHost = string.Empty;
+            _rconPort = null;
+            _rconPassword = string.Empty;
+            _rconPlayerListCommand = "lp";
+
+            // Dormant shutdown defaults
+            _enableDormantShutdown = false;
+            _dormantShutdownMinutes = 30;
         }
 
         protected void OnPropertyChanged([CallerMemberName] string? propertyName = null)

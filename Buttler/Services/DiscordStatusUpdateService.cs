@@ -19,6 +19,8 @@ namespace Buttler.Services
         private readonly Timer _refreshTimer;
         private int _refreshIntervalMinutes;
         private ulong? _statusChannelId;
+        private readonly HashSet<string> _pendingMessages = new HashSet<string>(); // Track pending message creation
+        private DiscordBotConfig? _config; // Store config for custom indicators
 
         public event EventHandler<string>? LogMessage;
 
@@ -43,6 +45,17 @@ namespace Buttler.Services
             _client = client;
             _serverManager = serverManager;
             _refreshIntervalMinutes = 5; // Default 5 minutes
+
+            // Load config for custom indicators
+            try
+            {
+                var configService = new DiscordConfigService();
+                _config = configService.LoadConfig();
+            }
+            catch
+            {
+                _config = new DiscordBotConfig(); // Use defaults
+            }
 
             // Subscribe to server events
             _serverManager.ServerStarted += OnServerStarted;
@@ -84,9 +97,21 @@ namespace Buttler.Services
                 return;
             }
 
+            // Check if we're already creating a message for this server
+            var pendingKey = $"{server.Id}_start";
+            lock (_pendingMessages)
+            {
+                if (_pendingMessages.Contains(pendingKey))
+                {
+                    Log($"Skipping duplicate status message creation for '{server.Name}'");
+                    return;
+                }
+                _pendingMessages.Add(pendingKey);
+            }
+
             try
             {
-                // Wait longer for server to fully initialize
+                // Wait for server to fully initialize
                 await Task.Delay(3000);
                 
                 await CreateNewStatusMessageAsync(server);
@@ -99,6 +124,14 @@ namespace Buttler.Services
             catch (Exception ex)
             {
                 Log($"? Error creating status message for '{server.Name}': {ex.Message}");
+            }
+            finally
+            {
+                // Remove from pending after completion or error
+                lock (_pendingMessages)
+                {
+                    _pendingMessages.Remove(pendingKey);
+                }
             }
         }
 
@@ -137,14 +170,30 @@ namespace Buttler.Services
                 throw new InvalidOperationException($"Status channel {_statusChannelId.Value} not found or not accessible");
             }
 
-            var embed = BuildStatusEmbed(server);
-            var message = await channel.SendMessageAsync(embed: embed);
+            // Track pending message creation
+            var pendingKey = $"{server.Id}-{_statusChannelId.Value}";
+            if (_pendingMessages.Contains(pendingKey))
+            {
+                Log($"Skipping duplicate message creation for '{server.Name}'");
+                return;
+            }
+            _pendingMessages.Add(pendingKey);
 
-            // Store message ID and channel ID
-            server.StatusMessageId = message.Id;
-            server.StatusChannelId = _statusChannelId.Value;
-            
-            Log($"Status message created: ID={message.Id}, Channel={_statusChannelId.Value}");
+            try
+            {
+                var embed = BuildStatusEmbed(server);
+                var message = await channel.SendMessageAsync(embed: embed);
+
+                // Store message ID and channel ID
+                server.StatusMessageId = message.Id;
+                server.StatusChannelId = _statusChannelId.Value;
+                
+                Log($"Status message created: ID={message.Id}, Channel={_statusChannelId.Value}");
+            }
+            finally
+            {
+                _pendingMessages.Remove(pendingKey);
+            }
         }
 
         /// <summary>
@@ -254,7 +303,12 @@ namespace Buttler.Services
         /// </summary>
         private Embed BuildStatusEmbed(GameServer server)
         {
-            var status = server.IsRunning ? "?? Running" : "? Stopped";
+            // Get custom indicators from config or use defaults
+            var runningIndicator = !string.IsNullOrWhiteSpace(_config?.RunningIndicator) ? _config.RunningIndicator : "??";
+            var stoppedIndicator = !string.IsNullOrWhiteSpace(_config?.StoppedIndicator) ? _config.StoppedIndicator : "?";
+            var warningIndicator = !string.IsNullOrWhiteSpace(_config?.WarningIndicator) ? _config.WarningIndicator : "??";
+            
+            var status = server.IsRunning ? $"{runningIndicator} Running" : $"{stoppedIndicator} Stopped";
             var color = server.IsRunning ? Color.Green : Color.Red;
             
             // Add warning color if running but not publicly accessible
@@ -262,6 +316,7 @@ namespace Buttler.Services
                 !string.IsNullOrWhiteSpace(server.PublicIp) && !server.PublicIpReachable)
             {
                 color = Color.Orange;
+                status = $"{warningIndicator} Running (Port Issues)";
             }
 
             var description = $"**Status:** {status}\n";
@@ -280,53 +335,101 @@ namespace Buttler.Services
                 if (server.IsRunning)
                 {
                     description += "\n**Connectivity:**\n";
-                    description += $"?? Localhost: {(server.LocalhostReachable ? "? Online" : "? Offline")}\n";
-                    
+                    description += $"{runningIndicator} Localhost: {(server.LocalhostReachable ? "Online" : "Offline")}\n";
+
                     if (!string.IsNullOrWhiteSpace(server.PublicIp))
                     {
-                        var publicStatus = server.PublicIpReachable ? "? Accessible" : "?? Not Accessible";
-                        description += $"?? Public IP ({server.PublicIp}): {publicStatus}\n";
-                        
+                        var publicStatus = server.PublicIpReachable ? "Accessible" : "Not Accessible";
+                        description += $"{warningIndicator} Public IP ({server.PublicIp}): {publicStatus}\n";
+
                         if (!server.PublicIpReachable)
                         {
-                            description += $"?  ?? *Port forwarding may not be configured*\n";
+                            description += $"*Port forwarding may not be configured*\n";
                         }
                     }
-                    
+
                     if (!string.IsNullOrWhiteSpace(server.DomainName))
                     {
-                        var domainStatus = server.DomainReachable ? "? Accessible" : "? Not Accessible";
-                        description += $"?? Domain ({server.DomainName}): {domainStatus}\n";
+                        var domainStatus = server.DomainReachable ? "Accessible" : "Not Accessible";
+                        description += $"Domain ({server.DomainName}): {domainStatus}\n";
                     }
 
                     // Add connection instructions
                     description += "\n**How to Connect:**\n";
                     if (server.DomainReachable && !string.IsNullOrWhiteSpace(server.DomainName))
                     {
-                        description += $"?? `{server.DomainName}:{server.ServerPort}`\n";
+                        description += $"`{server.DomainName}:{server.ServerPort}`\n";
                     }
                     else if (server.PublicIpReachable && !string.IsNullOrWhiteSpace(server.PublicIp))
                     {
-                        description += $"?? `{server.PublicIp}:{server.ServerPort}`\n";
+                        description += $"`{server.PublicIp}:{server.ServerPort}`\n";
                     }
                     else
                     {
-                        description += $"?? `localhost:{server.ServerPort}` (Local only)\n";
+                        description += $"`localhost:{server.ServerPort}` (Local only)\n";
                     }
                 }
             }
 
-            // Add last started time
-            if (server.LastStarted.HasValue)
+            // 7DTD-specific server info and Steam connectivity should be shown even if port monitoring is disabled
+            if (server.ServerType == ServerType.SevenDaysToDie)
             {
-                description += $"\n**Last Started:** {server.LastStarted.Value:g}\n";
+                description += "\n**Server Info (7 Days to Die):**\n";
+
+                var displayName = !string.IsNullOrWhiteSpace(server.ServerName) ? server.ServerName : server.Name;
+                description += $"• Name: `{displayName}`\n";
+
+                if (!string.IsNullOrWhiteSpace(server.ServerDescription))
+                    description += $"• Description: {server.ServerDescription}\n";
+
+                if (!string.IsNullOrWhiteSpace(server.ServerWebsiteURL))
+                    description += $"• Website: {server.ServerWebsiteURL}\n";
+
+                if (!string.IsNullOrWhiteSpace(server.Region))
+                    description += $"• Region: {server.Region}\n";
+
+                if (!string.IsNullOrWhiteSpace(server.GameWorld))
+                    description += $"• World: {server.GameWorld}\n";
+
+                if (!string.IsNullOrWhiteSpace(server.GameDifficulty))
+                    description += $"• Difficulty: {server.GameDifficulty}\n";
+
+                // Steam connectivity info (ServerName and Password)
+                description += "\n**Connectivity (via Steam):**\n";
+                description += $"• Server Name: `{displayName}`\n";
+                description += !string.IsNullOrWhiteSpace(server.ServerPassword)
+                    ? $"• Password: `{server.ServerPassword}`\n"
+                    : "• Password: `None`\n";
+            }
+            else
+            {
+                // For non-7dtd servers, still show Steam connectivity when running
+                if (server.IsRunning)
+                {
+                    description += "\n**Connectivity (via Steam):**\n";
+                    description += $"• Server Name: `{server.Name}`\n";
+                    description += !string.IsNullOrWhiteSpace(server.ServerPassword)
+                        ? $"• Password: `{server.ServerPassword}`\n"
+                        : "• Password: `None`\n";
+                }
             }
 
-            description += $"\n**Last Updated:** <t:{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}:T>\n";
-            description += $"*Refreshes every {_refreshIntervalMinutes} minute(s)*";
+             // Add last started time
+             if (server.LastStarted.HasValue)
+             {
+                 description += $"\n**Last Started:** {server.LastStarted.Value:g}\n";
+             }
+
+             // For embed title, prefer ServerName for 7DTD when present
+             var titleName = (server.ServerType == ServerType.SevenDaysToDie && !string.IsNullOrWhiteSpace(server.ServerName))
+                 ? server.ServerName
+                 : server.Name;
+
+             description += $"\n**Last Updated:** <t:{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}:T>\n";
+             description += $"*Refreshes every {_refreshIntervalMinutes} minute(s)*";
 
             var embed = new EmbedBuilder()
-                .WithTitle($"?? {server.Name}")
+                .WithTitle($"?? {titleName}")
                 .WithDescription(description)
                 .WithColor(color)
                 .WithCurrentTimestamp()

@@ -28,8 +28,13 @@ namespace Buttler.Views
             txtBotToken.Password = Config.BotToken;
             txtGuildId.Text = Config.GuildId;
             txtStatusChannelId.Text = Config.StatusChannelId;
-            sliderInterval.Value = Config.StatusUpdateIntervalMinutes;
+            sliderInterval.Value = Config.StatusUpdateIntervalMinutes > 0 ? Config.StatusUpdateIntervalMinutes : 5;
             chkAutoStart.IsChecked = Config.AutoStart;
+            
+            // Load custom indicators
+            txtRunningIndicator.Text = string.IsNullOrWhiteSpace(Config.RunningIndicator) ? "??" : Config.RunningIndicator;
+            txtStoppedIndicator.Text = string.IsNullOrWhiteSpace(Config.StoppedIndicator) ? "?" : Config.StoppedIndicator;
+            txtWarningIndicator.Text = string.IsNullOrWhiteSpace(Config.WarningIndicator) ? "??" : Config.WarningIndicator;
         }
 
         private void Save_Click(object sender, RoutedEventArgs e)
@@ -51,6 +56,11 @@ namespace Buttler.Views
             Config.StatusChannelId = txtStatusChannelId.Text.Trim();
             Config.StatusUpdateIntervalMinutes = (int)sliderInterval.Value;
             Config.AutoStart = chkAutoStart.IsChecked ?? false;
+            
+            // Save custom indicators (with defaults if empty)
+            Config.RunningIndicator = string.IsNullOrWhiteSpace(txtRunningIndicator.Text) ? "??" : txtRunningIndicator.Text.Trim();
+            Config.StoppedIndicator = string.IsNullOrWhiteSpace(txtStoppedIndicator.Text) ? "?" : txtStoppedIndicator.Text.Trim();
+            Config.WarningIndicator = string.IsNullOrWhiteSpace(txtWarningIndicator.Text) ? "??" : txtWarningIndicator.Text.Trim();
 
             try
             {

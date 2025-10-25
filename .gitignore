@@ -28,6 +28,9 @@ bld/
 [Ll]og/
 [Ll]ogs/
 
+# Publish output (keep the Publish folder but ignore its contents)
+**/Publish/**
+
 # Visual Studio cache/options directory
 .vs/
 

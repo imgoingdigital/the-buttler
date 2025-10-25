@@ -13,6 +13,12 @@
         Icon="/Resources/icon.ico"
         Background="#F5F5F5">
     
+    <Window.InputBindings>
+        <KeyBinding Key="N" Modifiers="Ctrl" Command="{Binding AddServerCommand}"/>
+        <KeyBinding Key="D" Modifiers="Ctrl" Command="{Binding DiscordSettingsCommand}"/>
+        <KeyBinding Key="P" Modifiers="Ctrl" Command="{Binding Path=DataContext.OpenAppSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+    </Window.InputBindings>
+    
     <Window.Resources>
         <!-- Button Styles -->
         <Style x:Key="ModernButton" TargetType="Button">
@@ -66,336 +72,402 @@
         </Style>
     </Window.Resources>
 
-    <Grid>
-        <!-- System Tray Icon -->
-        <tb:TaskbarIcon x:Name="notifyIcon"
-                        IconSource="/Resources/icon.ico"
-                        ToolTipText="Buttler - Game Server Manager"
-                        TrayMouseDoubleClick="NotifyIcon_TrayMouseDoubleClick">
-            <tb:TaskbarIcon.ContextMenu>
-                <ContextMenu>
-                    <MenuItem Header="Show Main Window" Click="ShowWindow_Click" FontWeight="Bold"/>
-                    <Separator/>
-                    
-                    <!-- Dialogs Submenu -->
-                    <MenuItem Header="Dialogs">
-                        <MenuItem Header="Add Server..." Click="AddServer_Click"/>
-                        <MenuItem Header="Discord Settings..." Click="DiscordSettings_Click"/>
-                        <MenuItem Header="Application Settings..." Click="AppSettings_Click"/>
-                    </MenuItem>
-                    
-                    <!-- Quick Actions Submenu -->
-                    <MenuItem Header="Quick Actions">
-                        <MenuItem Header="Start All Servers" Click="StartAllServers_Click"/>
-                        <MenuItem Header="Stop All Servers" Click="StopAllServers_Click"/>
-                    </MenuItem>
-                    
-                    <Separator/>
-                    <MenuItem Header="Exit" Click="Exit_Click"/>
-                </ContextMenu>
-            </tb:TaskbarIcon.ContextMenu>
-        </tb:TaskbarIcon>
+    <DockPanel>
+        <!-- Menu Bar -->
+        <Menu DockPanel.Dock="Top" Background="White" BorderBrush="#DDD" BorderThickness="0,0,0,1">
+            <!-- File Menu -->
+            <MenuItem Header="_File">
+                <MenuItem Header="_Add Server..." Click="AddServer_Click" InputGestureText="Ctrl+N">
+                    <MenuItem.Icon>
+                        <TextBlock Text="+" FontWeight="Bold" Foreground="#007ACC"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <Separator/>
+                <MenuItem Header="_Exit" Click="Exit_Click" InputGestureText="Alt+F4">
+                    <MenuItem.Icon>
+                        <TextBlock Text="?" FontWeight="Bold" Foreground="#D32F2F"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+            </MenuItem>
+            
+            <!-- Tools Menu -->
+            <MenuItem Header="_Tools">
+                <MenuItem Header="_Discord Settings..." Click="DiscordSettings_Click" InputGestureText="Ctrl+D">
+                    <MenuItem.Icon>
+                        <TextBlock Text="??" FontSize="12"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="_Application Settings..." Click="AppSettings_Click" InputGestureText="Ctrl+P">
+                    <MenuItem.Icon>
+                        <TextBlock Text="?" FontSize="12"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+            </MenuItem>
+            
+            <!-- Actions Menu -->
+            <MenuItem Header="_Actions">
+                <MenuItem Header="_Start All Servers" Click="StartAllServers_Click">
+                    <MenuItem.Icon>
+                        <TextBlock Text="?" FontWeight="Bold" Foreground="#4CAF50"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="S_top All Servers" Click="StopAllServers_Click">
+                    <MenuItem.Icon>
+                        <TextBlock Text="?" FontWeight="Bold" Foreground="#D32F2F"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+            </MenuItem>
+            
+            <!-- View Menu -->
+            <MenuItem Header="_View">
+                <MenuItem Header="_Minimize to Tray" Click="MinimizeToTray_Click">
+                    <MenuItem.Icon>
+                        <TextBlock Text="?" FontWeight="Bold" Foreground="#666"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+            </MenuItem>
+            
+            <!-- Help Menu -->
+            <MenuItem Header="_Help">
+                <MenuItem Header="_About Buttler" Click="About_Click">
+                    <MenuItem.Icon>
+                        <TextBlock Text="?" FontSize="12" Foreground="#007ACC"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+            </MenuItem>
+        </Menu>
 
-        <Grid Margin="20">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="200"/>
-            </Grid.RowDefinitions>
+        <Grid>
+            <!-- System Tray Icon -->
+            <tb:TaskbarIcon x:Name="notifyIcon"
+                            IconSource="/Resources/icon.ico"
+                            ToolTipText="Buttler - Game Server Manager"
+                            TrayMouseDoubleClick="NotifyIcon_TrayMouseDoubleClick">
+                <tb:TaskbarIcon.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Show Main Window" Click="ShowWindow_Click" FontWeight="Bold"/>
+                        <Separator/>
+                        
+                        <!-- Dialogs Submenu -->
+                        <MenuItem Header="Dialogs">
+                            <MenuItem Header="Add Server..." Click="AddServer_Click"/>
+                            <MenuItem Header="Discord Settings..." Click="DiscordSettings_Click"/>
+                            <MenuItem Header="Application Settings..." Click="AppSettings_Click"/>
+                        </MenuItem>
+                        
+                        <!-- Quick Actions Submenu -->
+                        <MenuItem Header="Quick Actions">
+                            <MenuItem Header="Start All Servers" Click="StartAllServers_Click"/>
+                            <MenuItem Header="Stop All Servers" Click="StopAllServers_Click"/>
+                        </MenuItem>
+                        
+                        <Separator/>
+                        <MenuItem Header="Exit" Click="Exit_Click"/>
+                    </ContextMenu>
+                </tb:TaskbarIcon.ContextMenu>
+            </tb:TaskbarIcon>
 
-            <!-- Title -->
-            <TextBlock Grid.Row="0" 
-                       Text="Buttler - Game Server Manager" 
-                       FontSize="24" 
-                       FontWeight="Bold" 
-                       Foreground="#333"
-                       Margin="0,0,0,20"/>
+            <Grid Margin="20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="200"/>
+                </Grid.RowDefinitions>
 
-            <!-- Main Content -->
-            <Grid Grid.Row="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="2*"/>
-                    <ColumnDefinition Width="20"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
+                <!-- Title -->
+                <TextBlock Grid.Row="0" 
+                           Text="Buttler - Game Server Manager" 
+                           FontSize="24" 
+                           FontWeight="Bold" 
+                           Foreground="#333"
+                           Margin="0,0,0,20"/>
 
-                <!-- Servers Section -->
-                <Border Grid.Column="0" 
-                        Background="White" 
-                        CornerRadius="8" 
-                        Padding="15"
-                        BorderBrush="#DDD" 
-                        BorderThickness="1">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
+                <!-- Main Content -->
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*"/>
+                        <ColumnDefinition Width="20"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
 
-                        <!-- Header -->
-                        <TextBlock Grid.Row="0" 
-                                   Text="Game Servers" 
-                                   FontSize="16" 
-                                   FontWeight="SemiBold" 
-                                   Margin="0,0,0,10"/>
+                    <!-- Servers Section -->
+                    <Border Grid.Column="0" 
+                            Background="White" 
+                            CornerRadius="8" 
+                            Padding="15"
+                            BorderBrush="#DDD" 
+                            BorderThickness="1">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
 
-                        <!-- Servers List -->
-                        <ListBox Grid.Row="1" 
-                                 ItemsSource="{Binding Servers}" 
-                                 SelectedItem="{Binding SelectedServer}"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Background="White" 
-                                            BorderBrush="#E0E0E0" 
-                                            BorderThickness="1" 
-                                            CornerRadius="4" 
-                                            Padding="10" 
-                                            Margin="0,5">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding Name}" 
-                                                              FontWeight="SemiBold" 
-                                                              FontSize="14"/>
-                                                    <!-- Monitor-only indicator -->
-                                                    <TextBlock Text=" [M]" 
-                                                              FontSize="12"
-                                                              ToolTip="Monitor-only mode"
-                                                              VerticalAlignment="Center"
-                                                              Foreground="#FF6B00"
-                                                              FontWeight="Bold"
-                                                              Margin="5,0,0,0">
+                            <!-- Header -->
+                            <TextBlock Grid.Row="0" 
+                                       Text="Game Servers" 
+                                       FontSize="16" 
+                                       FontWeight="SemiBold" 
+                                       Margin="0,0,0,10"/>
+
+                            <!-- Servers List -->
+                            <ListBox Grid.Row="1" 
+                                     ItemsSource="{Binding Servers}" 
+                                     SelectedItem="{Binding SelectedServer}"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="White" 
+                                                BorderBrush="#E0E0E0" 
+                                                BorderThickness="1" 
+                                                CornerRadius="4" 
+                                                Padding="10" 
+                                                Margin="0,5">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding Name}" 
+                                                                  FontWeight="SemiBold" 
+                                                                  FontSize="14"/>
+                                                        <!-- Monitor-only indicator -->
+                                                        <TextBlock Text=" [M]" 
+                                                                  FontSize="12"
+                                                                  ToolTip="Monitor-only mode"
+                                                                  VerticalAlignment="Center"
+                                                                  Foreground="#FF6B00"
+                                                                  FontWeight="Bold"
+                                                                  Margin="5,0,0,0">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding EnableLaunching}" Value="False">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <!-- Discord reporting indicator -->
+                                                        <TextBlock Text=" [D]" 
+                                                                  FontSize="12"
+                                                                  ToolTip="Discord notifications enabled"
+                                                                  VerticalAlignment="Center"
+                                                                  Foreground="#5865F2"
+                                                                  FontWeight="Bold"
+                                                                  Margin="5,0,0,0">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding EnableDiscordReporting}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding ExecutablePath}" 
+                                                              FontSize="11" 
+                                                              Foreground="#666" 
+                                                              TextTrimming="CharacterEllipsis"/>
+                                                    <!-- Connection Status -->
+                                                    <TextBlock Text="{Binding ConnectionStatus}" 
+                                                              FontSize="10" 
+                                                              Foreground="#007ACC" 
+                                                              TextTrimming="CharacterEllipsis"
+                                                              Margin="0,2,0,0">
                                                         <TextBlock.Style>
                                                             <Style TargetType="TextBlock">
-                                                                <Setter Property="Visibility" Value="Collapsed"/>
                                                                 <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding EnableLaunching}" Value="False">
-                                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                    <!-- Discord reporting indicator -->
-                                                    <TextBlock Text=" [D]" 
-                                                              FontSize="12"
-                                                              ToolTip="Discord notifications enabled"
-                                                              VerticalAlignment="Center"
-                                                              Foreground="#5865F2"
-                                                              FontWeight="Bold"
-                                                              Margin="5,0,0,0">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock">
-                                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding EnableDiscordReporting}" Value="True">
-                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                    <DataTrigger Binding="{Binding ConnectionStatus}" Value="">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
                                                                     </DataTrigger>
                                                                 </Style.Triggers>
                                                             </Style>
                                                         </TextBlock.Style>
                                                     </TextBlock>
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding ExecutablePath}" 
-                                                          FontSize="11" 
-                                                          Foreground="#666" 
-                                                          TextTrimming="CharacterEllipsis"/>
-                                                <!-- Connection Status -->
-                                                <TextBlock Text="{Binding ConnectionStatus}" 
-                                                          FontSize="10" 
-                                                          Foreground="#007ACC" 
-                                                          TextTrimming="CharacterEllipsis"
-                                                          Margin="0,2,0,0">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding ConnectionStatus}" Value="">
-                                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </StackPanel>
-                                            <!-- Status Badge with DataTriggers -->
-                                            <Border Grid.Column="1" 
-                                                    CornerRadius="10" 
-                                                    Padding="8,4"
-                                                    VerticalAlignment="Center">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Background" Value="#9E9E9E"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                                                <Setter Property="Background" Value="#4CAF50"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                                <TextBlock Foreground="White" 
-                                                          FontSize="11" 
-                                                          FontWeight="SemiBold">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Text" Value="Stopped"/>
+                                                <!-- Status Badge with DataTriggers -->
+                                                <Border Grid.Column="1" 
+                                                        CornerRadius="10" 
+                                                        Padding="8,4"
+                                                        VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="#9E9E9E"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                                                    <Setter Property="Text" Value="Running"/>
+                                                                    <Setter Property="Background" Value="#4CAF50"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </Border>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
+                                                    </Border.Style>
+                                                    <TextBlock Foreground="White" 
+                                                              FontSize="11" 
+                                                              FontWeight="SemiBold">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Text" Value="Stopped"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                                        <Setter Property="Text" Value="Running"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
 
-                        <!-- Buttons -->
-                        <StackPanel Grid.Row="2" 
-                                    Orientation="Horizontal" 
-                                    HorizontalAlignment="Center"
-                                    Margin="0,10,0,0">
-                            <Button Content="[+] Add" 
-                                    Command="{Binding AddServerCommand}" 
-                                    Style="{StaticResource ModernButton}"/>
-                            <!-- Edit Button with DataTrigger for IsEnabled -->
-                            <Button Content="[*] Edit" 
-                                    Command="{Binding EditServerCommand}">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
-                                        <Setter Property="IsEnabled" Value="True"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding SelectedServer}" Value="{x:Null}">
-                                                <Setter Property="IsEnabled" Value="False"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                            <!-- Remove Button with DataTrigger for IsEnabled -->
-                            <Button Content="[-] Remove" 
-                                    Command="{Binding RemoveServerCommand}">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource DangerButton}">
-                                        <Setter Property="IsEnabled" Value="True"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding SelectedServer}" Value="{x:Null}">
-                                                <Setter Property="IsEnabled" Value="False"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                        </StackPanel>
-                    </Grid>
-                </Border>
+                            <!-- Buttons -->
+                            <StackPanel Grid.Row="2" 
+                                        Orientation="Horizontal" 
+                                        HorizontalAlignment="Center"
+                                        Margin="0,10,0,0">
+                                <Button Content="[+] Add" 
+                                        Command="{Binding AddServerCommand}" 
+                                        Style="{StaticResource ModernButton}"/>
+                                <!-- Edit Button with DataTrigger for IsEnabled -->
+                                <Button Content="[*] Edit" 
+                                        Command="{Binding EditServerCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                            <Setter Property="IsEnabled" Value="True"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedServer}" Value="{x:Null}">
+                                                    <Setter Property="IsEnabled" Value="False"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <!-- Remove Button with DataTrigger for IsEnabled -->
+                                <Button Content="[-] Remove" 
+                                        Command="{Binding RemoveServerCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource DangerButton}">
+                                            <Setter Property="IsEnabled" Value="True"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedServer}" Value="{x:Null}">
+                                                    <Setter Property="IsEnabled" Value="False"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
 
-                <!-- Control Panel -->
-                <Border Grid.Column="2" 
+                    <!-- Control Panel -->
+                    <Border Grid.Column="2" 
+                            Background="White" 
+                            CornerRadius="8" 
+                            Padding="15"
+                            BorderBrush="#DDD" 
+                            BorderThickness="1">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Server Controls -->
+                            <StackPanel Grid.Row="0">
+                                <TextBlock Text="Server Control" 
+                                           FontSize="16" 
+                                           FontWeight="SemiBold" 
+                                           Margin="0,0,0,15"/>
+                                <Button Content="[+] Start Server" 
+                                        Command="{Binding StartServerCommand}" 
+                                        IsEnabled="{Binding IsStartEnabled}"
+                                        Style="{StaticResource ModernButton}" 
+                                        Margin="0,5"/>
+                                <Button Content="[X] Stop Server" 
+                                        Command="{Binding StopServerCommand}" 
+                                        IsEnabled="{Binding IsStopEnabled}"
+                                        Style="{StaticResource DangerButton}" 
+                                        Margin="0,5"/>
+                            </StackPanel>
+
+                            <!-- Discord Bot Section -->
+                            <StackPanel Grid.Row="2">
+                                <Separator Margin="0,15"/>
+                                <TextBlock Text="Discord Bot" 
+                                           FontSize="16" 
+                                           FontWeight="SemiBold" 
+                                           Margin="0,15,0,10"/>
+                                <CheckBox Content="Enable Discord Bot" 
+                                          IsChecked="{Binding DiscordBotEnabled}" 
+                                          Margin="0,5"/>
+                                
+                                <Button Content="[>] Discord Settings" 
+                                        Command="{Binding DiscordSettingsCommand}"
+                                        Margin="0,10,0,5">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource ModernButton}">
+                                            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                
+                                <TextBlock Text="[i] Configure bot token, channels, and update intervals"
+                                           FontSize="10"
+                                           Foreground="#666"
+                                           TextWrapping="Wrap"
+                                           Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- Log Section -->
+                <Border Grid.Row="2" 
                         Background="White" 
                         CornerRadius="8" 
                         Padding="15"
                         BorderBrush="#DDD" 
-                        BorderThickness="1">
+                        BorderThickness="1"
+                        Margin="0,20,0,0">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-
-                        <!-- Server Controls -->
-                        <StackPanel Grid.Row="0">
-                            <TextBlock Text="Server Control" 
-                                       FontSize="16" 
-                                       FontWeight="SemiBold" 
-                                       Margin="0,0,0,15"/>
-                            <Button Content="[+] Start Server" 
-                                    Command="{Binding StartServerCommand}" 
-                                    IsEnabled="{Binding IsStartEnabled}"
-                                    Style="{StaticResource ModernButton}" 
-                                    Margin="0,5"/>
-                            <Button Content="[X] Stop Server" 
-                                    Command="{Binding StopServerCommand}" 
-                                    IsEnabled="{Binding IsStopEnabled}"
-                                    Style="{StaticResource DangerButton}" 
-                                    Margin="0,5"/>
-                        </StackPanel>
-
-                        <!-- Discord Bot Section -->
-                        <StackPanel Grid.Row="2">
-                            <Separator Margin="0,15"/>
-                            <TextBlock Text="Discord Bot" 
-                                       FontSize="16" 
-                                       FontWeight="SemiBold" 
-                                       Margin="0,15,0,10"/>
-                            <CheckBox Content="Enable Discord Bot" 
-                                      IsChecked="{Binding DiscordBotEnabled}" 
-                                      Margin="0,5"/>
-                            
-                            <Button Content="[>] Discord Settings" 
-                                    Command="{Binding DiscordSettingsCommand}"
-                                    Margin="0,10,0,5">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource ModernButton}">
-                                        <Setter Property="HorizontalAlignment" Value="Stretch"/>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                            
-                            <TextBlock Text="[i] Configure bot token, channels, and update intervals"
-                                       FontSize="10"
-                                       Foreground="#666"
-                                       TextWrapping="Wrap"
-                                       Margin="0,2,0,0"/>
-                        </StackPanel>
+                        <TextBlock Grid.Row="0" 
+                                   Text="[LOG]" 
+                                   FontSize="16" 
+                                   FontWeight="SemiBold" 
+                                   Margin="0,0,0,10"/>
+                        <ScrollViewer Grid.Row="1" 
+                                      VerticalScrollBarVisibility="Auto"
+                                      Background="#F9F9F9">
+                            <TextBox Text="{Binding LogText, Mode=OneWay}" 
+                                     IsReadOnly="True" 
+                                     TextWrapping="Wrap"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     FontFamily="Consolas"
+                                     FontSize="11"
+                                     Padding="5"/>
+                        </ScrollViewer>
                     </Grid>
                 </Border>
             </Grid>
-
-            <!-- Log Section -->
-            <Border Grid.Row="2" 
-                    Background="White" 
-                    CornerRadius="8" 
-                    Padding="15"
-                    BorderBrush="#DDD" 
-                    BorderThickness="1"
-                    Margin="0,20,0,0">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" 
-                               Text="[LOG]" 
-                               FontSize="16" 
-                               FontWeight="SemiBold" 
-                               Margin="0,0,0,10"/>
-                    <ScrollViewer Grid.Row="1" 
-                                  VerticalScrollBarVisibility="Auto"
-                                  Background="#F9F9F9">
-                        <TextBox Text="{Binding LogText, Mode=OneWay}" 
-                                 IsReadOnly="True" 
-                                 TextWrapping="Wrap"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 FontFamily="Consolas"
-                                 FontSize="11"
-                                 Padding="5"/>
-                    </ScrollViewer>
-                </Grid>
-            </Border>
         </Grid>
-    </Grid>
+    </DockPanel>
 </Window>

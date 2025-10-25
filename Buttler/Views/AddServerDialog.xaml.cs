@@ -24,6 +24,7 @@ namespace Buttler.Views
             InitializeServerTypes();
             UpdatePortFieldsVisibility();
             UpdateLaunchingFieldsVisibility();
+            Update7DtdFieldsVisibility();
         }
 
         public AddServerDialog(GameServer existingServer) : this()
@@ -45,6 +46,22 @@ namespace Buttler.Views
             txtServerPort.Text = existingServer.ServerPort?.ToString() ?? string.Empty;
             txtPublicIp.Text = existingServer.PublicIp ?? string.Empty;
             txtDomainName.Text = existingServer.DomainName ?? string.Empty;
+
+            // Populate 7DTD-specific fields
+            txtServerName.Text = existingServer.ServerName ?? string.Empty;
+            txtServerDescription.Text = existingServer.ServerDescription ?? string.Empty;
+            txtServerWebsite.Text = existingServer.ServerWebsiteURL ?? string.Empty;
+            txtRegion.Text = existingServer.Region ?? string.Empty;
+            txtGameWorld.Text = existingServer.GameWorld ?? string.Empty;
+            txtGameDifficulty.Text = existingServer.GameDifficulty ?? string.Empty;
+
+            // Populate telnet/RCON fields
+            chkTelnetEnabled.IsChecked = existingServer.RconEnabled;
+            txtRconHost.Text = existingServer.RconHost ?? string.Empty;
+            txtRconPort.Text = existingServer.RconPort?.ToString() ?? string.Empty;
+            txtRconPassword.Password = existingServer.RconPassword ?? string.Empty;
+ 
+            Update7DtdFieldsVisibility();
         }
 
         private void InitializeServerTypes()
@@ -72,6 +89,7 @@ namespace Buttler.Views
                     if (dir != null)
                     {
                         txtWorkingDirectory.Text = dir;
+                        TryLoad7DtdConfigFromDirectory(dir);
                     }
                 }
 
@@ -102,6 +120,12 @@ namespace Buttler.Views
                 if (!string.IsNullOrEmpty(directory))
                 {
                     txtWorkingDirectory.Text = directory;
+ 
+                    // If server type is 7DTD, try to read serverconfig.xml (use central loader)
+                    if ((cmbServerType.SelectedItem is ServerType st) && st == ServerType.SevenDaysToDie)
+                    {
+                        TryLoad7DtdConfigFromDirectory(directory);
+                    }
                 }
             }
         }
@@ -112,6 +136,14 @@ namespace Buttler.Views
             {
                 // Try to auto-detect port when server type changes
                 TryAutoDetectPort();
+            }
+
+            Update7DtdFieldsVisibility();
+
+            // If switched to 7DTD and working directory set, try to load config
+            if ((cmbServerType.SelectedItem is ServerType st) && st == ServerType.SevenDaysToDie)
+            {
+                TryLoad7DtdConfigFromDirectory(txtWorkingDirectory.Text);
             }
         }
 
@@ -151,6 +183,29 @@ namespace Buttler.Views
                 // Enable port monitoring by default for monitor-only mode
                 chkUsePortMonitoring.IsChecked = true;
             }
+        }
+
+        private void Update7DtdFieldsVisibility()
+        {
+            var is7dtd = (cmbServerType.SelectedItem is ServerType st) && st == ServerType.SevenDaysToDie;
+            var vis = is7dtd ? Visibility.Visible : Visibility.Collapsed;
+
+            lbl7dtdHeader.Visibility = vis;
+            lblServerName.Visibility = vis;
+            txtServerName.Visibility = vis;
+            lblServerDescription.Visibility = vis;
+            txtServerDescription.Visibility = vis;
+            lblServerWebsite.Visibility = vis;
+            txtServerWebsite.Visibility = vis;
+            lblRegion.Visibility = vis;
+            txtRegion.Visibility = vis;
+            lblGameWorld.Visibility = vis;
+            txtGameWorld.Visibility = vis;
+            lblGameDifficulty.Visibility = vis;
+            txtGameDifficulty.Visibility = vis;
+
+            // Telnet/RCON options panel visibility
+            pnlTelnetOptions.Visibility = vis;
         }
 
         private void AutoDetectPort_Click(object sender, RoutedEventArgs e)
@@ -338,6 +393,22 @@ namespace Buttler.Views
                 Server.ServerPort = int.TryParse(txtServerPort.Text, out var p) ? p : null;
                 Server.PublicIp = txtPublicIp.Text.Trim();
                 Server.DomainName = txtDomainName.Text.Trim();
+                // Save 7DTD specific fields if applicable
+                if (Server.ServerType == ServerType.SevenDaysToDie)
+                {
+                    Server.ServerName = txtServerName.Text.Trim();
+                    Server.ServerDescription = txtServerDescription.Text.Trim();
+                    Server.ServerWebsiteURL = txtServerWebsite.Text.Trim();
+                    Server.Region = txtRegion.Text.Trim();
+                    Server.GameWorld = txtGameWorld.Text.Trim();
+                    Server.GameDifficulty = txtGameDifficulty.Text.Trim();
+                }
+
+                // Save RCON/telnet fields
+                Server.RconEnabled = chkTelnetEnabled.IsChecked == true;
+                Server.RconHost = txtRconHost.Text.Trim();
+                Server.RconPort = int.TryParse(txtRconPort.Text, out var rconPort) ? rconPort : null;
+                Server.RconPassword = txtRconPassword.Password;
             }
             else
             {
@@ -357,16 +428,64 @@ namespace Buttler.Views
                     PublicIp = txtPublicIp.Text.Trim(),
                     DomainName = txtDomainName.Text.Trim()
                 };
-            }
 
-            DialogResult = true;
-            Close();
-        }
+                // If 7DTD, populate extra fields
+                if (Server.ServerType == ServerType.SevenDaysToDie)
+                {
+                    Server.ServerName = txtServerName.Text.Trim();
+                    Server.ServerDescription = txtServerDescription.Text.Trim();
+                    Server.ServerWebsiteURL = txtServerWebsite.Text.Trim();
+                    Server.Region = txtRegion.Text.Trim();
+                    Server.GameWorld = txtGameWorld.Text.Trim();
+                    Server.GameDifficulty = txtGameDifficulty.Text.Trim();
+                }
+
+                // Telnet/RCON fields
+                Server.RconEnabled = chkTelnetEnabled.IsChecked == true;
+                Server.RconHost = txtRconHost.Text.Trim();
+                Server.RconPort = int.TryParse(txtRconPort.Text, out var rconPort) ? rconPort : null;
+                Server.RconPassword = txtRconPassword.Password;
+             }
+
+             DialogResult = true;
+             Close();
+         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e)
         {
             DialogResult = false;
             Close();
         }
+
+        private void TryLoad7DtdConfigFromDirectory(string directory)
+        {
+            if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+                return;
+
+            if ((cmbServerType.SelectedItem is ServerType st) && st == ServerType.SevenDaysToDie)
+            {
+                var cfg = new PortMonitoringService().ReadSevenDaysToDieConfig(directory);
+                if (cfg != null)
+                {
+                    txtServerName.Text = cfg.ServerName ?? string.Empty;
+                    txtServerDescription.Text = cfg.ServerDescription ?? string.Empty;
+                    txtServerWebsite.Text = cfg.ServerWebsiteURL ?? string.Empty;
+                    txtRegion.Text = cfg.Region ?? string.Empty;
+                    txtGameWorld.Text = cfg.GameWorld ?? string.Empty;
+                    txtGameDifficulty.Text = cfg.GameDifficulty ?? string.Empty;
+
+                    // Populate telnet entries if present
+                    chkTelnetEnabled.IsChecked = cfg.TelnetEnabled;
+                    // leave host editable; do not overwrite if already set
+                    if (string.IsNullOrWhiteSpace(txtRconHost.Text))
+                        txtRconHost.Text = string.Empty;
+                    if (cfg.TelnetPort.HasValue)
+                        txtRconPort.Text = cfg.TelnetPort.Value.ToString();
+                    txtRconPassword.Password = cfg.TelnetPassword ?? string.Empty;
+
+                    MessageBox.Show("Loaded 7 Days to Die configuration from serverconfig.xml", "Config Loaded", MessageBoxButton.OK, MessageBoxImage.Information);
+                 }
+             }
+         }
     }
 }

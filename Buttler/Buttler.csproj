@@ -7,6 +7,25 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationIcon>Resources\icon.ico</ApplicationIcon>
+    
+    <!-- Single-file publish settings -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+    
+    <!-- Trim unused code to reduce file size -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <!-- Set to false for WPF apps to avoid issues -->
+    
+    <!-- Assembly information -->
+    <AssemblyName>Buttler</AssemblyName>
+    <Product>Buttler - Game Server Manager</Product>
+    <Version>1.0.0</Version>
+    <Copyright>© 2024</Copyright>
+    <Company>Buttler</Company>
   </PropertyGroup>
 
   <ItemGroup>

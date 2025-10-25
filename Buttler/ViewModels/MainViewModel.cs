@@ -158,7 +158,7 @@ namespace Buttler.ViewModels
         {
             var dialog = new Views.AddServerDialog
             {
-                Owner = Application.Current.MainWindow
+                Owner = Application.Current.MainWindow?.IsVisible == true ? Application.Current.MainWindow : null
             };
 
             if (dialog.ShowDialog() == true && dialog.Server != null)
@@ -183,7 +183,7 @@ namespace Buttler.ViewModels
 
             var dialog = new Views.AddServerDialog(SelectedServer)
             {
-                Owner = Application.Current.MainWindow
+                Owner = Application.Current.MainWindow?.IsVisible == true ? Application.Current.MainWindow : null
             };
 
             if (dialog.ShowDialog() == true && dialog.Server != null)
@@ -365,17 +365,18 @@ namespace Buttler.ViewModels
 
         private void OpenDiscordSettings()
         {
-            var currentConfig = new DiscordBotConfig
-            {
-                BotToken = DiscordBotToken,
-                GuildId = DiscordGuildId,
-                StatusChannelId = DiscordStatusChannelId,
-                StatusUpdateIntervalMinutes = _discordBot.StatusUpdateIntervalMinutes
-            };
+            // Load the full config including auto-start and indicators
+            var config = _discordConfigService.LoadConfig();
+            
+            // Update with current runtime values
+            config.BotToken = DiscordBotToken;
+            config.GuildId = DiscordGuildId;
+            config.StatusChannelId = DiscordStatusChannelId;
+            config.StatusUpdateIntervalMinutes = _discordBot.StatusUpdateIntervalMinutes;
 
-            var dialog = new Views.DiscordSettingsDialog(currentConfig)
+            var dialog = new Views.DiscordSettingsDialog(config)
             {
-                Owner = Application.Current.MainWindow
+                Owner = Application.Current.MainWindow?.IsVisible == true ? Application.Current.MainWindow : null
             };
 
             if (dialog.ShowDialog() == true)

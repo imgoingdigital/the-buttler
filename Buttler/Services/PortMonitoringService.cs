@@ -352,6 +352,558 @@ namespace Buttler.Services
         {
             _httpClient?.Dispose();
         }
+
+        /// <summary>
+        /// Reads 7 Days to Die serverconfig.xml and extracts common settings
+        /// </summary>
+        public SevenDaysToDieConfig? ReadSevenDaysToDieConfig(string serverDirectory)
+        {
+            var configPath = Path.Combine(serverDirectory, "serverconfig.xml");
+            if (!File.Exists(configPath))
+                return null;
+
+            try
+            {
+                var doc = XDocument.Load(configPath);
+                var properties = doc.Descendants().Where(e => string.Equals(e.Name.LocalName, "property", StringComparison.OrdinalIgnoreCase));
+                var result = new SevenDaysToDieConfig();
+
+                foreach (var prop in properties)
+                {
+                    var nameAttr = prop.Attribute("name")?.Value?.Trim();
+                    if (string.IsNullOrEmpty(nameAttr))
+                        continue;
+
+                    // Value can be in an attribute 'value', a child element <value>, or inner text
+                    string? valueAttr = prop.Attribute("value")?.Value;
+                    if (string.IsNullOrEmpty(valueAttr))
+                    {
+                        var valueElem = prop.Elements().FirstOrDefault(e => string.Equals(e.Name.LocalName, "value", StringComparison.OrdinalIgnoreCase));
+                        if (valueElem != null)
+                            valueAttr = valueElem.Value;
+                    }
+
+                    if (string.IsNullOrEmpty(valueAttr))
+                    {
+                        // Fall back to inner text of the property element
+                        var inner = prop.Value;
+                        if (!string.IsNullOrWhiteSpace(inner))
+                            valueAttr = inner.Trim();
+                    }
+
+                    if (string.IsNullOrEmpty(valueAttr))
+                        continue;
+
+                    var key = nameAttr.Trim().ToLowerInvariant();
+
+                    switch (key)
+                    {
+                        case var k when k == "servername":
+                            result.ServerName = valueAttr;
+                            break;
+                        case var k when k == "serverdescription" || k == "description":
+                            result.ServerDescription = valueAttr;
+                            break;
+                        case var k when k == "serverwebsiteurl" || k == "websiteurl" || k == "website":
+                            result.ServerWebsiteURL = valueAttr;
+                            break;
+                        case var k when k == "serverpassword" || k == "password":
+                            result.ServerPassword = valueAttr;
+                            break;
+                        case var k when k == "terminalwindowenabled":
+                            // parse boolean
+                            if (bool.TryParse(valueAttr, out var tw))
+                                result.TerminalWindowEnabled = tw;
+                            break;
+                        case var k when k == "telnetenabled":
+                            if (bool.TryParse(valueAttr, out var ten))
+                                result.TelnetEnabled = ten;
+                            break;
+                        case var k when k == "telnetport":
+                            if (int.TryParse(valueAttr, out var tport))
+                                result.TelnetPort = tport;
+                            break;
+                        case var k when k == "telnetpassword":
+                            result.TelnetPassword = valueAttr;
+                            break;
+                        case var k when k == "region":
+                            result.Region = valueAttr;
+                            break;
+                        case var k when k == "gameworld" || k == "gameworldname" || k == "worldname":
+                            result.GameWorld = valueAttr;
+                            break;
+                        case var k when k == "gamedifficulty" || k == "difficulty":
+                            result.GameDifficulty = valueAttr;
+                            break;
+                        default:
+                            // ignore other properties
+                            break;
+                    }
+                }
+
+                return result;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Attempts to get current player count for a 7 Days to Die server by reading 'players.xml' in the server folder.
+        /// Returns null if unable to determine.
+        /// </summary>
+        public int? GetSevenDaysToDiePlayerCount(string serverDirectory)
+        {
+            try
+            {
+                // Common location of player data: "players.xml" or "Players.xml" in the root or /Saves/ folder
+                var possiblePaths = new[]
+                {
+                    Path.Combine(serverDirectory, "players.xml"),
+                    Path.Combine(serverDirectory, "Players.xml"),
+                    Path.Combine(serverDirectory, "Saves", "players.xml"),
+                    Path.Combine(serverDirectory, "Saves", "Players.xml")
+                };
+
+                foreach (var p in possiblePaths)
+                {
+                    if (!File.Exists(p))
+                        continue;
+
+                    var doc = XDocument.Load(p);
+                    // 7dtd's players.xml usually contains <players><player ... /></players>
+                    var players = doc.Descendants().Where(e => string.Equals(e.Name.LocalName, "player", StringComparison.OrdinalIgnoreCase));
+                    return players.Count();
+                }
+
+                // As fallback, try to read serverconsole log for join/leave entries (server.log, output_log.txt)
+                var logCandidates = new[] { "server.log", "consoleoutput.log", "output_log.txt", "logs\\server.log" };
+                foreach (var file in logCandidates)
+                {
+                    var full = Path.Combine(serverDirectory, file);
+                    if (!File.Exists(full))
+                        continue;
+
+                    var lines = File.ReadAllLines(full);
+                    // Simple heuristic: look for lines containing "player connected" or "Player connected"
+                    var connected = lines.Count(l => l.IndexOf("connected", StringComparison.OrdinalIgnoreCase) >= 0 && l.IndexOf("player", StringComparison.OrdinalIgnoreCase) >= 0);
+                    var disconnected = lines.Count(l => l.IndexOf("disconnected", StringComparison.OrdinalIgnoreCase) >= 0 && l.IndexOf("player", StringComparison.OrdinalIgnoreCase) >= 0);
+                    var approx = Math.Max(0, connected - disconnected);
+                    return approx;
+                }
+
+                return null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Returns how long the server has been dormant (no players online) in TimeSpan.
+        /// Returns null if unknown.
+        /// </summary>
+        public TimeSpan? GetSevenDaysToDieDormantDuration(GameServer server)
+        {
+            // Try to get player count via files
+            var dir = !string.IsNullOrWhiteSpace(server.WorkingDirectory) ? server.WorkingDirectory : Path.GetDirectoryName(server.ExecutablePath);
+            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+                return null;
+
+            var count = GetSevenDaysToDiePlayerCount(dir);
+            if (count == null)
+                return null; // can't determine
+
+            if (count > 0)
+            {
+                server.LastPlayerSeen = DateTime.UtcNow;
+                return TimeSpan.Zero;
+            }
+            else
+            {
+                // If we have a stored LastPlayerSeen, calculate duration
+                if (server.LastPlayerSeen.HasValue)
+                {
+                    return DateTime.UtcNow - server.LastPlayerSeen.Value;
+                }
+
+                // No record; treat as unknown
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Query player list via a simple RCON/Telnet-like TCP connection.
+        /// Note: 7 Days to Die has a telnet-like remote console. This method attempts a basic connection and sends a command to retrieve players.
+        /// Returns number of players or null if not available.
+        /// </summary>
+        public async Task<int?> QueryPlayersViaRconAsync(GameServer server)
+        {
+            if (server == null || string.IsNullOrWhiteSpace(server.RconHost) || !server.RconPort.HasValue)
+                return null;
+
+            try
+            {
+                using var client = new TcpClient();
+                var connectTask = client.ConnectAsync(server.RconHost, server.RconPort.Value);
+                var timeoutTask = Task.Delay(TimeSpan.FromSeconds(5));
+                var completed = await Task.WhenAny(connectTask, timeoutTask);
+                if (completed != connectTask || client == null || !client.Connected)
+                    return null;
+
+                using var stream = client.GetStream();
+                using var writer = new StreamWriter(stream) { NewLine = "\r\n", AutoFlush = true };
+                using var reader = new StreamReader(stream);
+
+                // Helper to read available data until short inactivity or overall timeout
+                async Task<string> ReadAvailableAsync(TimeSpan maxWait)
+                {
+                    var sb = new System.Text.StringBuilder();
+                    var sw = Stopwatch.StartNew();
+                    // Wait for data to arrive; when data stops for 300ms consider it complete
+                    var lastData = Stopwatch.StartNew();
+
+                    while (sw.Elapsed < maxWait)
+                    {
+                        while (stream.DataAvailable)
+                        {
+                            var buffer = new char[1024];
+                            var read = await reader.ReadAsync(buffer, 0, buffer.Length);
+                            if (read > 0)
+                            {
+                                sb.Append(buffer, 0, read);
+                                lastData.Restart();
+                            }
+                        }
+
+                        if (lastData.ElapsedMilliseconds > 300 && sb.Length > 0)
+                            break;
+
+                        await Task.Delay(50);
+                    }
+
+                    return sb.ToString();
+                }
+
+                // Read initial banner/prompt
+                var initial = await ReadAvailableAsync(TimeSpan.FromSeconds(2));
+
+                // If a password is required, send it and wait for prompt
+                if (!string.IsNullOrWhiteSpace(server.RconPassword))
+                {
+                    await writer.WriteLineAsync(server.RconPassword);
+                    await Task.Delay(200);
+                    var afterPw = await ReadAvailableAsync(TimeSpan.FromSeconds(1));
+                    initial += afterPw;
+                }
+
+                // Prepare command
+                var cmd = string.IsNullOrWhiteSpace(server.RconPlayerListCommand) ? "lp" : server.RconPlayerListCommand;
+
+                // Send command (some servers echo the command; we'll strip echoes later)
+                await writer.WriteLineAsync(cmd);
+
+                // Retry/read loop: attempt several short reads to gather response
+                string response = string.Empty;
+                for (int attempt = 0; attempt < 4; attempt++)
+                {
+                    var part = await ReadAvailableAsync(TimeSpan.FromSeconds(1));
+                    response += part;
+
+                    // Try to parse for player lines
+                    var parsed = ParsePlayerCountFromResponse(response, cmd);
+                    if (parsed.HasValue)
+                        return parsed.Value;
+
+                    // brief pause then retry
+                    await Task.Delay(150);
+                }
+
+                // Final parse attempt
+                var final = ParsePlayerCountFromResponse(response, cmd);
+                if (final.HasValue)
+                    return final.Value;
+
+                // Fallback: extract any integers and return max as guess
+                var nums = System.Text.RegularExpressions.Regex.Matches(response, "\\d+")
+                    .Cast<System.Text.RegularExpressions.Match>()
+                    .Select(m => int.TryParse(m.Value, out var v) ? v : 0)
+                    .Where(v => v >= 0)
+                    .ToList();
+
+                if (nums.Count > 0)
+                    return nums.Max();
+
+                return null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        // Heuristic parser to detect player count from telnet/RCON response
+        private int? ParsePlayerCountFromResponse(string response, string commandSent)
+        {
+            if (string.IsNullOrWhiteSpace(response))
+                return null;
+
+            // Normalize line endings and split
+            var lines = response.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(l => l.Trim())
+                .Where(l => !string.IsNullOrEmpty(l))
+                .ToList();
+
+            if (lines.Count == 0)
+                return null;
+
+            // Remove echoed command lines
+            lines = lines.Where(l => !string.Equals(l, commandSent, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            // Common formats: lines that include 'player' or 'players' or a list of names
+            var playerLines = lines.Where(l => l.IndexOf("player", StringComparison.OrdinalIgnoreCase) >= 0
+                                              || l.IndexOf("players", StringComparison.OrdinalIgnoreCase) >= 0
+                                              || l.IndexOf("steam", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+
+            if (playerLines.Count > 0)
+            {
+                // Try to find numeric counts in those lines
+                foreach (var pl in playerLines)
+                {
+                    var m = System.Text.RegularExpressions.Regex.Match(pl, "(\\d+)\\s*(players?)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                    if (m.Success && int.TryParse(m.Groups[1].Value, out var n))
+                        return n;
+                }
+
+                // If lines look like a list of players (e.g., name per line), count them
+                // Heuristic: if multiple lines contain colons or SteamIDs, count as players
+                var probablePlayers = playerLines.Where(l => l.Contains("\t") || l.Contains(":") || l.Split(' ').Length <= 4).ToList();
+                if (probablePlayers.Count > 0)
+                    return probablePlayers.Count;
+            }
+
+            // Try to find explicit 'players: N' pattern anywhere
+            var match = System.Text.RegularExpressions.Regex.Match(response, "players\\s*[:=]\\s*(\\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (match.Success && int.TryParse(match.Groups[1].Value, out var v2))
+                return v2;
+
+            return null;
+        }
+
+        /// <summary>
+        /// Periodic check loop to update LastPlayerSeen and optionally trigger dormant shutdowns.
+        /// Call StartDormantMonitor to run in background.
+        /// </summary>
+        private CancellationTokenSource? _dormantMonitorCts;
+        private Task? _dormantMonitorTask;
+
+        public void StartDormantMonitor(GameServerManager manager, TimeSpan interval)
+        {
+            if (_dormantMonitorTask != null && !_dormantMonitorTask.IsCompleted)
+                return; // already running
+
+            _dormantMonitorCts = new CancellationTokenSource();
+            var ct = _dormantMonitorCts.Token;
+            _dormantMonitorTask = Task.Run(async () =>
+            {
+                while (!ct.IsCancellationRequested)
+                {
+                    try
+                    {
+                        var servers = manager.Servers.Where(s => s.ServerType == ServerType.SevenDaysToDie).ToList();
+                        foreach (var srv in servers)
+                        {
+                            int? count = null;
+
+                            // Prefer RCON if enabled
+                            if (srv.RconEnabled)
+                            {
+                                count = await QueryPlayersViaRconAsync(srv);
+                            }
+
+                            // Fallback to file/log parsing
+                            if (count == null)
+                            {
+                                var dir = !string.IsNullOrWhiteSpace(srv.WorkingDirectory) ? srv.WorkingDirectory : Path.GetDirectoryName(srv.ExecutablePath);
+                                if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
+                                {
+                                    count = GetSevenDaysToDiePlayerCount(dir);
+                                }
+                            }
+
+                            if (count.HasValue)
+                            {
+                                if (count.Value > 0)
+                                {
+                                    srv.LastPlayerSeen = DateTime.UtcNow;
+                                }
+                                else
+                                {
+                                    // If server reports zero players, we don't change LastPlayerSeen
+                                    // Dormant duration will be computed from LastPlayerSeen
+                                }
+
+                                // If configured, check for dormant shutdown
+                                if (srv.EnableDormantShutdown && srv.IsRunning)
+                                {
+                                    // Determine dormant duration
+                                    TimeSpan? dormant = null;
+                                    if (srv.LastPlayerSeen.HasValue)
+                                    {
+                                        dormant = DateTime.UtcNow - srv.LastPlayerSeen.Value;
+                                    }
+                                    else if (srv.LastStarted.HasValue)
+                                    {
+                                        // Fallback: since we have no LastPlayerSeen, use LastStarted as a conservative estimate
+                                        dormant = DateTime.UtcNow - srv.LastStarted.Value;
+                                    }
+
+                                    if (dormant.HasValue && dormant.Value.TotalMinutes >= srv.DormantShutdownMinutes)
+                                    {
+                                        // Trigger shutdown: prefer RCON/telnet if available, otherwise ask manager to stop
+                                        try
+                                        {
+                                            if (srv.RconEnabled && !string.IsNullOrWhiteSpace(srv.RconHost) && srv.RconPort.HasValue)
+                                            {
+                                                // Send shutdown command via telnet
+                                                var resp = await SendRconCommandAsync(srv, "shutdown");
+                                                // After sending shutdown, mark server not running and persist
+                                                srv.IsRunning = false;
+                                                // Save via manager if possible (manager variable available in scope)
+                                                try { manager.SaveServers(); } catch { }
+                                            }
+                                            else
+                                            {
+                                                // No RCON available; use manager stop
+                                                try
+                                                {
+                                                    manager.StopServer(srv.Id);
+                                                }
+                                                catch
+                                                {
+                                                    // ignore stop errors
+                                                }
+                                            }
+                                        }
+                                        catch
+                                        {
+                                            // ignore
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    catch
+                    {
+                        // ignore
+                    }
+
+                    await Task.Delay(interval, ct);
+                }
+            }, ct);
+        }
+
+        public void StopDormantMonitor()
+        {
+            try
+            {
+                _dormantMonitorCts?.Cancel();
+            }
+            catch { }
+            _dormantMonitorTask = null;
+            _dormantMonitorCts = null;
+        }
+
+        /// <summary>
+        /// Send a command via the telnet/RCON interface and return the raw response (or null on failure).
+        /// </summary>
+        public async Task<string?> SendRconCommandAsync(GameServer server, string command, int timeoutSeconds = 5)
+        {
+            if (server == null || string.IsNullOrWhiteSpace(server.RconHost) || !server.RconPort.HasValue)
+                return null;
+
+            try
+            {
+                using var client = new TcpClient();
+                var connectTask = client.ConnectAsync(server.RconHost, server.RconPort.Value);
+                var timeoutTask = Task.Delay(TimeSpan.FromSeconds(5));
+                var completed = await Task.WhenAny(connectTask, timeoutTask);
+                if (completed != connectTask || client == null || !client.Connected)
+                    return null;
+
+                using var stream = client.GetStream();
+                using var writer = new StreamWriter(stream) { NewLine = "\r\n", AutoFlush = true };
+                using var reader = new StreamReader(stream);
+
+                async Task<string> ReadAllAsync(TimeSpan maxWait)
+                {
+                    var sb = new System.Text.StringBuilder();
+                    var sw = Stopwatch.StartNew();
+                    var lastData = Stopwatch.StartNew();
+
+                    while (sw.Elapsed < maxWait)
+                    {
+                        while (stream.DataAvailable)
+                        {
+                            var buffer = new char[1024];
+                            var read = await reader.ReadAsync(buffer, 0, buffer.Length);
+                            if (read > 0)
+                            {
+                                sb.Append(buffer, 0, read);
+                                lastData.Restart();
+                            }
+                        }
+
+                        if (lastData.ElapsedMilliseconds > 300 && sb.Length > 0)
+                            break;
+
+                        await Task.Delay(50);
+                    }
+
+                    return sb.ToString();
+                }
+
+                // Read initial banner
+                var initial = await ReadAllAsync(TimeSpan.FromSeconds(1));
+
+                if (!string.IsNullOrWhiteSpace(server.RconPassword))
+                {
+                    await writer.WriteLineAsync(server.RconPassword);
+                    await Task.Delay(200);
+                    initial += await ReadAllAsync(TimeSpan.FromSeconds(1));
+                }
+
+                await writer.WriteLineAsync(command);
+
+                var response = await ReadAllAsync(TimeSpan.FromSeconds(timeoutSeconds));
+                return response;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Result object for Seven Days to Die config values
+    /// </summary>
+    public class SevenDaysToDieConfig
+    {
+        public string? ServerName { get; set; }
+        public string? ServerDescription { get; set; }
+        public string? ServerWebsiteURL { get; set; }
+        public string? ServerPassword { get; set; }
+        public string? Region { get; set; }
+        public string? GameWorld { get; set; }
+        public string? GameDifficulty { get; set; }
+        public bool TerminalWindowEnabled { get; set; }
+        public bool TelnetEnabled { get; set; }
+        public int? TelnetPort { get; set; }
+        public string? TelnetPassword { get; set; }
     }
 
     /// <summary>
@@ -374,9 +926,9 @@ namespace Buttler.Services
 
             var parts = new[]
             {
-                $"Localhost: {(LocalhostReachable ? "?" : "?")}",
-                $"Public IP: {(PublicIpReachable ? "?" : "?")}",
-                $"Domain: {(DomainReachable ? "?" : "?")}"
+                $"Localhost: {(LocalhostReachable ? "Online" : "Offline")}",
+                $"Public IP: {(PublicIpReachable ? "Accessible" : "Not Accessible")}",
+                $"Domain: {(DomainReachable ? "Accessible" : "Not Accessible")}" 
             };
 
             return string.Join(" | ", parts);

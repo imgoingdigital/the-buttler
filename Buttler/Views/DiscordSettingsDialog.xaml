@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="Discord Bot Settings" 
-        Height="500" 
+        Height="650" 
         Width="550"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
@@ -175,6 +175,82 @@
                                   FontSize="12"
                                   Margin="0,5"/>
                         <TextBlock Text="?? Bot will connect automatically when Buttler starts" 
+                                   FontSize="10" 
+                                   Foreground="#888"
+                                   TextWrapping="Wrap"
+                                   Margin="0,5,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Status Indicators -->
+                <Border Background="White" 
+                        CornerRadius="8" 
+                        Padding="15"
+                        BorderBrush="#DDD" 
+                        BorderThickness="1"
+                        Margin="0,0,0,15">
+                    <StackPanel>
+                        <TextBlock Text="Status Indicators (Advanced)" 
+                                   FontSize="14" 
+                                   FontWeight="SemiBold" 
+                                   Margin="0,0,0,5"/>
+                        <TextBlock Text="Customize symbols used in Discord status messages" 
+                                   FontSize="11" 
+                                   Foreground="#666"
+                                   Margin="0,0,0,10"/>
+                        
+                        <!-- Running Indicator -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Running:" 
+                                       FontSize="12" 
+                                       VerticalAlignment="Center"
+                                       Grid.Column="0"/>
+                            <TextBox x:Name="txtRunningIndicator" 
+                                     Height="30" 
+                                     Padding="8"
+                                     MaxLength="5"
+                                     Grid.Column="1"/>
+                        </Grid>
+                        
+                        <!-- Stopped Indicator -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Stopped:" 
+                                       FontSize="12" 
+                                       VerticalAlignment="Center"
+                                       Grid.Column="0"/>
+                            <TextBox x:Name="txtStoppedIndicator" 
+                                     Height="30" 
+                                     Padding="8"
+                                     MaxLength="5"
+                                     Grid.Column="1"/>
+                        </Grid>
+                        
+                        <!-- Warning Indicator -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="100"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Warning:" 
+                                       FontSize="12" 
+                                       VerticalAlignment="Center"
+                                       Grid.Column="0"/>
+                            <TextBox x:Name="txtWarningIndicator" 
+                                     Height="30" 
+                                     Padding="8"
+                                     MaxLength="5"
+                                     Grid.Column="1"/>
+                        </Grid>
+                        
+                        <TextBlock Text="?? Examples: ?? ? ? [ON] for running, ? ? ?? [OFF] for stopped" 
                                    FontSize="10" 
                                    Foreground="#888"
                                    TextWrapping="Wrap"

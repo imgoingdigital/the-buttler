@@ -30,6 +30,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <!-- Server Name -->
@@ -259,6 +260,43 @@
                         </Style>
                     </Button.Style>
                 </Button>
+            </StackPanel>
+
+            <!-- 7DTD-specific Fields -->
+            <StackPanel Grid.Row="11" Margin="0,0,0,15">
+                <TextBlock Text="7 Days to Die Options" FontWeight="SemiBold" Margin="0,0,0,5" x:Name="lbl7dtdHeader" Visibility="Collapsed"/>
+
+                <TextBlock Text="Server Name (Steam):" FontWeight="SemiBold" Margin="0,5,0,2" x:Name="lblServerName" Visibility="Collapsed"/>
+                <TextBox x:Name="txtServerName" Height="28" Padding="5" Visibility="Collapsed"/>
+
+                <TextBlock Text="Server Description:" FontWeight="SemiBold" Margin="0,5,0,2" x:Name="lblServerDescription" Visibility="Collapsed"/>
+                <TextBox x:Name="txtServerDescription" Height="60" Padding="5" TextWrapping="Wrap" Visibility="Collapsed"/>
+
+                <TextBlock Text="Server Website (Optional):" FontWeight="SemiBold" Margin="0,5,0,2" x:Name="lblServerWebsite" Visibility="Collapsed"/>
+                <TextBox x:Name="txtServerWebsite" Height="28" Padding="5" Visibility="Collapsed"/>
+
+                <TextBlock Text="Region:" FontWeight="SemiBold" Margin="0,5,0,2" x:Name="lblRegion" Visibility="Collapsed"/>
+                <TextBox x:Name="txtRegion" Height="28" Padding="5" Visibility="Collapsed"/>
+
+                <TextBlock Text="Game World:" FontWeight="SemiBold" Margin="0,5,0,2" x:Name="lblGameWorld" Visibility="Collapsed"/>
+                <TextBox x:Name="txtGameWorld" Height="28" Padding="5" Visibility="Collapsed"/>
+
+                <TextBlock Text="Game Difficulty:" FontWeight="SemiBold" Margin="0,5,0,2" x:Name="lblGameDifficulty" Visibility="Collapsed"/>
+                <TextBox x:Name="txtGameDifficulty" Height="28" Padding="5" Visibility="Collapsed"/>
+
+                <!-- Telnet / RCON options -->
+                <StackPanel Margin="0,10,0,0" x:Name="pnlTelnetOptions" Visibility="Collapsed">
+                    <CheckBox x:Name="chkTelnetEnabled" Content="Enable Telnet (auto-detected from serverconfig.xml)" Margin="0,0,0,5"/>
+
+                    <TextBlock Text="Telnet Host:" FontWeight="SemiBold" Margin="0,5,0,2"/>
+                    <TextBox x:Name="txtRconHost" Height="28" Padding="5"/>
+
+                    <TextBlock Text="Telnet Port:" FontWeight="SemiBold" Margin="0,5,0,2"/>
+                    <TextBox x:Name="txtRconPort" Height="28" Padding="5"/>
+
+                    <TextBlock Text="Telnet Password (Optional):" FontWeight="SemiBold" Margin="0,5,0,2"/>
+                    <PasswordBox x:Name="txtRconPassword" Height="28"/>
+                </StackPanel>
             </StackPanel>
         </Grid>
     </ScrollViewer>
