@@ -1,0 +1,213 @@
+<Window x:Class="Buttler.Views.AppSettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="Application Settings" 
+        Height="400" 
+        Width="500"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="#F5F5F5">
+    
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,20">
+            <TextBlock Text="Application Settings" 
+                       FontSize="20" 
+                       FontWeight="Bold" 
+                       Foreground="#333"/>
+            <TextBlock Text="Configure Buttler application behavior" 
+                       FontSize="12" 
+                       Foreground="#666"
+                       TextWrapping="Wrap"
+                       Margin="0,5,0,0"/>
+        </StackPanel>
+
+        <!-- Settings -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <!-- Startup Settings -->
+                <Border Background="White" 
+                        CornerRadius="8" 
+                        Padding="15"
+                        BorderBrush="#DDD" 
+                        BorderThickness="1"
+                        Margin="0,0,0,15">
+                    <StackPanel>
+                        <TextBlock Text="Startup" 
+                                   FontSize="14" 
+                                   FontWeight="SemiBold" 
+                                   Margin="0,0,0,10"/>
+                        
+                        <CheckBox x:Name="chkStartWithWindows"
+                                  Content="Start with Windows"
+                                  FontSize="12"
+                                  Margin="0,5"/>
+                        <TextBlock Text="[i] Application will start automatically when you log in to Windows" 
+                                   FontSize="10" 
+                                   Foreground="#888"
+                                   TextWrapping="Wrap"
+                                   Margin="20,5,0,10"/>
+                        
+                        <CheckBox x:Name="chkStartMinimized"
+                                  Content="Start application minimized to tray"
+                                  FontSize="12"
+                                  Margin="0,5"/>
+                        <TextBlock Text="[i] Application will start in system tray without showing main window" 
+                                   FontSize="10" 
+                                   Foreground="#888"
+                                   TextWrapping="Wrap"
+                                   Margin="20,5,0,10"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Tray Settings -->
+                <Border Background="White" 
+                        CornerRadius="8" 
+                        Padding="15"
+                        BorderBrush="#DDD" 
+                        BorderThickness="1"
+                        Margin="0,0,0,15">
+                    <StackPanel>
+                        <TextBlock Text="System Tray" 
+                                   FontSize="14" 
+                                   FontWeight="SemiBold" 
+                                   Margin="0,0,0,10"/>
+                        
+                        <CheckBox x:Name="chkMinimizeToTray"
+                                  Content="Minimize to system tray instead of taskbar"
+                                  FontSize="12"
+                                  Margin="0,5"/>
+                        <TextBlock Text="[i] Clicking [X] will minimize to tray instead of closing" 
+                                   FontSize="10" 
+                                   Foreground="#888"
+                                   TextWrapping="Wrap"
+                                   Margin="20,5,0,10"/>
+                        
+                        <CheckBox x:Name="chkShowTrayNotifications"
+                                  Content="Show tray notifications for server events"
+                                  FontSize="12"
+                                  Margin="0,5"/>
+                        <TextBlock Text="[i] Display balloon tips when servers start/stop" 
+                                   FontSize="10" 
+                                   Foreground="#888"
+                                   TextWrapping="Wrap"
+                                   Margin="20,5,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Info Panel -->
+                <Border Background="#E3F2FD" 
+                        CornerRadius="8" 
+                        Padding="15"
+                        BorderBrush="#90CAF9" 
+                        BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Text="[i] Configuration Storage" 
+                                   FontSize="13" 
+                                   FontWeight="SemiBold" 
+                                   Foreground="#1976D2"
+                                   Margin="0,0,0,8"/>
+                        <TextBlock FontSize="11" 
+                                   Foreground="#1565C0"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,5">
+                            <Run Text="Settings are saved to:"/>
+                        </TextBlock>
+                        <TextBlock FontSize="11" 
+                                   Foreground="#1565C0"
+                                   TextWrapping="Wrap">
+                            <Hyperlink Click="OpenConfigFolder_Click" 
+                                       Foreground="#1976D2"
+                                       TextDecorations="Underline">
+                                <Run FontFamily="Consolas" Text="%AppData%\Buttler\"/>
+                            </Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Buttons -->
+        <StackPanel Grid.Row="2" 
+                    Orientation="Horizontal" 
+                    HorizontalAlignment="Right"
+                    Margin="0,20,0,0">
+            <Button Content="Save &amp; Close" 
+                    Width="120" 
+                    Height="40" 
+                    IsDefault="True"
+                    Click="Save_Click"
+                    Margin="0,0,10,0">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Background" Value="#4CAF50"/>
+                        <Setter Property="Foreground" Value="White"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="{TemplateBinding Background}" 
+                                            CornerRadius="4"
+                                            Padding="15,10">
+                                        <ContentPresenter HorizontalAlignment="Center" 
+                                                        VerticalAlignment="Center"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#45A049"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+            <Button Content="Cancel" 
+                    Width="100" 
+                    Height="40" 
+                    IsCancel="True"
+                    Click="Cancel_Click">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Background" Value="#E0E0E0"/>
+                        <Setter Property="Foreground" Value="#333"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="{TemplateBinding Background}" 
+                                            CornerRadius="4"
+                                            Padding="15,10">
+                                        <ContentPresenter HorizontalAlignment="Center" 
+                                                        VerticalAlignment="Center"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#D0D0D0"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </StackPanel>
+    </Grid>
+</Window>

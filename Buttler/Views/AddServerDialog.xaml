@@ -1,0 +1,265 @@
+<Window x:Class="Buttler.Views.AddServerDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:models="clr-namespace:Buttler.Models"
+        mc:Ignorable="d"
+        Title="Add/Edit Server" 
+        Height="680" d:Height="1000"
+        Width="520"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResize"
+        MinHeight="500"
+        MinWidth="520"
+        Background="#F5F5F5">
+    
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Server Name -->
+            <StackPanel Grid.Row="0" Margin="0,0,0,15">
+                <TextBlock Text="Server Name:" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                <TextBox x:Name="txtName" Height="30" Padding="5"/>
+            </StackPanel>
+
+            <!-- Executable Path -->
+            <StackPanel Grid.Row="1" Margin="0,0,0,15" x:Name="pnlExecutablePath">
+                <TextBlock Text="Executable Path:" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="txtExecutablePath" Height="30" Padding="5" Grid.Column="0"/>
+                    <Button Content="Browse..." 
+                            Width="80" 
+                            Height="30" 
+                            Margin="10,0,0,0" 
+                            Grid.Column="1"
+                            Click="BrowseExecutable_Click"/>
+                </Grid>
+            </StackPanel>
+
+            <!-- Arguments -->
+            <StackPanel Grid.Row="2" Margin="0,0,0,15" x:Name="pnlArguments">
+                <TextBlock Text="Arguments (Optional):" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                <TextBox x:Name="txtArguments" Height="30" Padding="5"/>
+            </StackPanel>
+
+            <!-- Working Directory -->
+            <StackPanel Grid.Row="3" Margin="0,0,0,15" x:Name="pnlWorkingDirectory">
+                <TextBlock Text="Working Directory (Optional):" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="txtWorkingDirectory" Height="30" Padding="5" Grid.Column="0"/>
+                    <Button Content="Browse..." 
+                            Width="80" 
+                            Height="30" 
+                            Margin="10,0,0,0" 
+                            Grid.Column="1"
+                            Click="BrowseWorkingDirectory_Click"/>
+                </Grid>
+            </StackPanel>
+
+            <!-- Server Type -->
+            <StackPanel Grid.Row="4" Margin="0,0,0,15">
+                <TextBlock Text="Server Type:" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                <ComboBox x:Name="cmbServerType" Height="30" SelectionChanged="ServerType_Changed"/>
+            </StackPanel>
+
+            <!-- Server Mode Options -->
+            <StackPanel Grid.Row="5" Margin="0,0,0,15">
+                <TextBlock Text="Server Mode:" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                <CheckBox x:Name="chkEnableLaunching" 
+                          Content="Enable Launching (uncheck for monitor-only mode)" 
+                          IsChecked="True"
+                          Checked="EnableLaunching_Changed"
+                          Unchecked="EnableLaunching_Changed"
+                          Margin="0,5,0,0"/>
+                <TextBlock Text="💡 Monitor-only mode: Buttler will track the server status but won't launch/stop it."
+                           FontSize="10"
+                           Foreground="#666"
+                           TextWrapping="Wrap"
+                           Margin="20,2,0,0"/>
+            </StackPanel>
+
+            <!-- Discord Reporting -->
+            <StackPanel Grid.Row="6" Margin="0,0,0,15">
+                <CheckBox x:Name="chkDiscordReporting" 
+                          Content="🔔 Enable Discord Notifications for this server" 
+                          IsChecked="False"
+                          Margin="0,0,0,0"/>
+                <TextBlock Text="💡 When enabled, status changes for this server will be reported to Discord."
+                           FontSize="10"
+                           Foreground="#666"
+                           TextWrapping="Wrap"
+                           Margin="20,2,0,0"/>
+            </StackPanel>
+
+            <!-- Server Password -->
+            <StackPanel Grid.Row="7" Margin="0,0,0,15">
+                <TextBlock Text="Server Password (Optional):" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                <PasswordBox x:Name="txtServerPassword" Height="30"/>
+                <TextBlock Text="💡 Displayed in Discord status updates. Leave empty if server has no password."
+                           FontSize="10"
+                           Foreground="#666"
+                           TextWrapping="Wrap"
+                           Margin="0,2,0,0"/>
+            </StackPanel>
+
+            <!-- Port Monitoring -->
+            <StackPanel Grid.Row="8" Margin="0,0,0,15">
+                <CheckBox x:Name="chkUsePortMonitoring" 
+                          Content="Use Port-Based Monitoring (Recommended for multiple instances)" 
+                          Checked="UsePortMonitoring_Changed"
+                          Unchecked="UsePortMonitoring_Changed"/>
+            </StackPanel>
+
+            <!-- Server Port -->
+            <StackPanel Grid.Row="9" Margin="0,0,0,15" x:Name="pnlPortConfig">
+                <TextBlock Text="Server Port:" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="txtServerPort" Height="30" Padding="5" Grid.Column="0"/>
+                    <Button Content="Auto-Detect" 
+                            Width="100" 
+                            Height="30" 
+                            Margin="10,0,0,0" 
+                            Grid.Column="1"
+                            Click="AutoDetectPort_Click"/>
+                </Grid>
+            </StackPanel>
+
+            <!-- Network Testing -->
+            <StackPanel Grid.Row="10" Margin="0,0,0,15" x:Name="pnlNetworkTesting">
+                <TextBlock Text="Network Testing (Optional):" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Text="Public IP:" VerticalAlignment="Center" Margin="0,0,10,0" Grid.Row="0" Grid.Column="0"/>
+                    <TextBox x:Name="txtPublicIp" Height="30" Padding="5" Grid.Row="0" Grid.Column="1"/>
+                    <Button Content="Auto-Detect" 
+                            Width="100" 
+                            Height="30" 
+                            Margin="10,0,0,0" 
+                            Grid.Row="0" 
+                            Grid.Column="2"
+                            Click="AutoDetectPublicIp_Click"/>
+
+                    <TextBlock Text="Domain:" VerticalAlignment="Center" Margin="0,10,10,0" Grid.Row="1" Grid.Column="0"/>
+                    <TextBox x:Name="txtDomainName" Height="30" Padding="5" Margin="0,10,0,0" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"/>
+                </Grid>
+            </StackPanel>
+
+            <!-- Info -->
+            <TextBlock Grid.Row="11" 
+                       Text="💡 Port monitoring is ideal for Minecraft/Java servers with multiple instances. Auto-detect will read port from server config."
+                       TextWrapping="Wrap"
+                       FontSize="11"
+                       Foreground="#666"
+                       Margin="0,0,0,15"/>
+
+            <!-- Buttons -->
+            <StackPanel Grid.Row="12"
+                        Orientation="Horizontal" 
+                        HorizontalAlignment="Right"
+                        Margin="0,15,0,0">
+                <Button Content="OK" 
+                        Width="100" 
+                        Height="35" 
+                        IsDefault="True"
+                        Click="OK_Click"
+                        Margin="0,0,10,0">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Background" Value="#007ACC"/>
+                            <Setter Property="Foreground" Value="White"/>
+                            <Setter Property="BorderThickness" Value="0"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                            <Setter Property="Cursor" Value="Hand"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="{TemplateBinding Background}" 
+                                                CornerRadius="3"
+                                                Padding="10,5">
+                                            <ContentPresenter HorizontalAlignment="Center" 
+                                                            VerticalAlignment="Center"/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="#005A9E"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Content="Cancel" 
+                        Width="100" 
+                        Height="35" 
+                        IsCancel="True"
+                        Click="Cancel_Click">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Background" Value="#E0E0E0"/>
+                            <Setter Property="Foreground" Value="#333"/>
+                            <Setter Property="BorderThickness" Value="0"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                            <Setter Property="Cursor" Value="Hand"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="{TemplateBinding Background}" 
+                                                CornerRadius="3"
+                                                Padding="10,5">
+                                            <ContentPresenter HorizontalAlignment="Center" 
+                                                            VerticalAlignment="Center"/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="#D0D0D0"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Window>

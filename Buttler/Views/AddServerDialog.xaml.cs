@@ -1,0 +1,372 @@
+using Buttler.Models;
+using Buttler.Services;
+using Microsoft.Win32;
+using System;
+using System.IO;
+using System.Linq;
+using System.Windows;
+
+namespace Buttler.Views
+{
+    public partial class AddServerDialog : Window
+    {
+        public GameServer? Server { get; private set; }
+        private readonly bool _isEditMode;
+        private readonly PortMonitoringService _portMonitor;
+
+        public AddServerDialog()
+        {
+            InitializeComponent();
+            _isEditMode = false;
+            _portMonitor = new PortMonitoringService();
+            Title = "Add Server";
+            
+            InitializeServerTypes();
+            UpdatePortFieldsVisibility();
+            UpdateLaunchingFieldsVisibility();
+        }
+
+        public AddServerDialog(GameServer existingServer) : this()
+        {
+            _isEditMode = true;
+            Title = "Edit Server";
+            Server = existingServer;
+
+            // Populate fields
+            txtName.Text = existingServer.Name;
+            txtExecutablePath.Text = existingServer.ExecutablePath;
+            txtArguments.Text = existingServer.Arguments;
+            txtWorkingDirectory.Text = existingServer.WorkingDirectory;
+            cmbServerType.SelectedItem = existingServer.ServerType;
+            chkEnableLaunching.IsChecked = existingServer.EnableLaunching;
+            chkDiscordReporting.IsChecked = existingServer.EnableDiscordReporting;
+            txtServerPassword.Password = existingServer.ServerPassword ?? string.Empty;
+            chkUsePortMonitoring.IsChecked = existingServer.UsePortMonitoring;
+            txtServerPort.Text = existingServer.ServerPort?.ToString() ?? string.Empty;
+            txtPublicIp.Text = existingServer.PublicIp ?? string.Empty;
+            txtDomainName.Text = existingServer.DomainName ?? string.Empty;
+        }
+
+        private void InitializeServerTypes()
+        {
+            cmbServerType.ItemsSource = Enum.GetValues(typeof(ServerType)).Cast<ServerType>();
+            cmbServerType.SelectedItem = ServerType.Generic;
+        }
+
+        private void BrowseExecutable_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Select Executable",
+                Filter = "Executable Files (*.exe;*.bat;*.cmd)|*.exe;*.bat;*.cmd|All Files (*.*)|*.*"
+            };
+
+            if (dialog.ShowDialog() == true)
+            {
+                txtExecutablePath.Text = dialog.FileName;
+
+                // Auto-fill working directory if empty
+                if (string.IsNullOrWhiteSpace(txtWorkingDirectory.Text))
+                {
+                    var dir = Path.GetDirectoryName(dialog.FileName);
+                    if (dir != null)
+                    {
+                        txtWorkingDirectory.Text = dir;
+                    }
+                }
+
+                // Auto-detect server type from executable name
+                AutoDetectServerType(dialog.FileName);
+            }
+        }
+
+        private void BrowseWorkingDirectory_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Select any file in the working directory folder",
+                Filter = "All Files (*.*)|*.*",
+                CheckFileExists = false,
+                CheckPathExists = true
+            };
+
+            if (!string.IsNullOrWhiteSpace(txtWorkingDirectory.Text) && 
+                Directory.Exists(txtWorkingDirectory.Text))
+            {
+                dialog.InitialDirectory = txtWorkingDirectory.Text;
+            }
+
+            if (dialog.ShowDialog() == true)
+            {
+                var directory = Path.GetDirectoryName(dialog.FileName);
+                if (!string.IsNullOrEmpty(directory))
+                {
+                    txtWorkingDirectory.Text = directory;
+                }
+            }
+        }
+
+        private void ServerType_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (chkUsePortMonitoring.IsChecked == true && cmbServerType.SelectedItem != null)
+            {
+                // Try to auto-detect port when server type changes
+                TryAutoDetectPort();
+            }
+        }
+
+        private void EnableLaunching_Changed(object sender, RoutedEventArgs e)
+        {
+            UpdateLaunchingFieldsVisibility();
+        }
+
+        private void UsePortMonitoring_Changed(object sender, RoutedEventArgs e)
+        {
+            UpdatePortFieldsVisibility();
+            
+            if (chkUsePortMonitoring.IsChecked == true)
+            {
+                TryAutoDetectPort();
+            }
+        }
+
+        private void UpdatePortFieldsVisibility()
+        {
+            var isVisible = chkUsePortMonitoring.IsChecked == true;
+            pnlPortConfig.Visibility = isVisible ? Visibility.Visible : Visibility.Collapsed;
+            pnlNetworkTesting.Visibility = isVisible ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void UpdateLaunchingFieldsVisibility()
+        {
+            // If launching is disabled, hide executable/argument/working directory fields
+            var isLaunchingEnabled = chkEnableLaunching.IsChecked == true;
+            
+            pnlExecutablePath.Visibility = isLaunchingEnabled ? Visibility.Visible : Visibility.Collapsed;
+            pnlArguments.Visibility = isLaunchingEnabled ? Visibility.Visible : Visibility.Collapsed;
+            pnlWorkingDirectory.Visibility = isLaunchingEnabled ? Visibility.Visible : Visibility.Collapsed;
+            
+            if (!isLaunchingEnabled)
+            {
+                // Enable port monitoring by default for monitor-only mode
+                chkUsePortMonitoring.IsChecked = true;
+            }
+        }
+
+        private void AutoDetectPort_Click(object sender, RoutedEventArgs e)
+        {
+            TryAutoDetectPort();
+        }
+
+        private async void AutoDetectPublicIp_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as System.Windows.Controls.Button;
+            if (button != null)
+            {
+                button.IsEnabled = false;
+                button.Content = "Detecting...";
+            }
+
+            try
+            {
+                var publicIp = await _portMonitor.GetPublicIpAsync();
+                if (!string.IsNullOrEmpty(publicIp))
+                {
+                    txtPublicIp.Text = publicIp;
+                    MessageBox.Show($"Public IP detected: {publicIp}", "Success", 
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else
+                {
+                    MessageBox.Show("Could not detect public IP. Please enter manually.", "Info", 
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error detecting public IP: {ex.Message}", "Error", 
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                if (button != null)
+                {
+                    button.IsEnabled = true;
+                    button.Content = "Auto-Detect";
+                }
+            }
+        }
+
+        private void TryAutoDetectPort()
+        {
+            if (string.IsNullOrWhiteSpace(txtWorkingDirectory.Text))
+            {
+                MessageBox.Show("Please set the working directory first to use auto-detection.\n\n" +
+                               "If you don't have an executable path, you can point the working directory " +
+                               "to the folder containing your server config files (e.g., server.properties).", 
+                               "Working Directory Required", 
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (!Directory.Exists(txtWorkingDirectory.Text))
+            {
+                MessageBox.Show("The working directory does not exist. Please enter a valid directory path.", 
+                               "Invalid Directory", 
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var tempServer = new GameServer
+            {
+                WorkingDirectory = txtWorkingDirectory.Text,
+                ServerType = (ServerType)(cmbServerType.SelectedItem ?? ServerType.Generic)
+            };
+
+            var port = _portMonitor.DetectPortFromConfig(tempServer);
+            if (port.HasValue)
+            {
+                txtServerPort.Text = port.Value.ToString();
+                MessageBox.Show($"Port {port.Value} detected from configuration!", "Success", 
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                MessageBox.Show("Could not auto-detect port from config files.\n\n" +
+                               $"Looking for:\n" +
+                               $"• Minecraft: server.properties (server-port=)\n" +
+                               $"• 7 Days to Die: serverconfig.xml (ServerPort)\n\n" +
+                               "Please enter the port manually.", "Port Not Found", 
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        private void AutoDetectServerType(string executablePath)
+        {
+            var fileName = Path.GetFileName(executablePath).ToLower();
+            
+            if (fileName.Contains("java") || fileName.Contains("minecraft"))
+            {
+                cmbServerType.SelectedItem = ServerType.Minecraft;
+                chkUsePortMonitoring.IsChecked = true;
+            }
+            else if (fileName.Contains("7day") || fileName.Contains("7dtd"))
+            {
+                cmbServerType.SelectedItem = ServerType.SevenDaysToDie;
+                chkUsePortMonitoring.IsChecked = true;
+            }
+            else if (fileName.Contains("valheim"))
+            {
+                cmbServerType.SelectedItem = ServerType.Valheim;
+            }
+            else if (fileName.Contains("ark"))
+            {
+                cmbServerType.SelectedItem = ServerType.ArkSurvivalEvolved;
+            }
+        }
+
+        private void OK_Click(object sender, RoutedEventArgs e)
+        {
+            // Validation
+            if (string.IsNullOrWhiteSpace(txtName.Text))
+            {
+                MessageBox.Show("Please enter a server name.", "Validation Error", 
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                txtName.Focus();
+                return;
+            }
+
+            // Only validate executable if launching is enabled
+            if (chkEnableLaunching.IsChecked == true)
+            {
+                if (string.IsNullOrWhiteSpace(txtExecutablePath.Text))
+                {
+                    MessageBox.Show("Please select an executable.\n\nIf you don't want to launch the server, uncheck 'Enable Launching' to use monitor-only mode.", "Validation Error", 
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    txtExecutablePath.Focus();
+                    return;
+                }
+
+                if (!File.Exists(txtExecutablePath.Text))
+                {
+                    MessageBox.Show("The specified executable does not exist.", "Validation Error", 
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    txtExecutablePath.Focus();
+                    return;
+                }
+            }
+            else
+            {
+                // Monitor-only mode requires port monitoring
+                if (chkUsePortMonitoring.IsChecked != true)
+                {
+                    MessageBox.Show("Monitor-only mode requires port-based monitoring to be enabled.\n\n" +
+                                   "Buttler needs a way to detect if the server is running.", "Port Monitoring Required", 
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    chkUsePortMonitoring.Focus();
+                    return;
+                }
+            }
+
+            // Validate port if monitoring enabled
+            if (chkUsePortMonitoring.IsChecked == true)
+            {
+                if (string.IsNullOrWhiteSpace(txtServerPort.Text) || 
+                    !int.TryParse(txtServerPort.Text, out var port) || 
+                    port < 1 || port > 65535)
+                {
+                    MessageBox.Show("Please enter a valid port number (1-65535).\n\n" +
+                                   "You can use the 'Auto-Detect' button to read the port from your server configuration.", "Port Required", 
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    txtServerPort.Focus();
+                    return;
+                }
+            }
+
+            // Create or update server
+            if (_isEditMode && Server != null)
+            {
+                Server.Name = txtName.Text.Trim();
+                Server.ExecutablePath = txtExecutablePath.Text.Trim();
+                Server.Arguments = txtArguments.Text.Trim();
+                Server.WorkingDirectory = txtWorkingDirectory.Text.Trim();
+                Server.ServerType = (ServerType)(cmbServerType.SelectedItem ?? ServerType.Generic);
+                Server.EnableLaunching = chkEnableLaunching.IsChecked == true;
+                Server.EnableDiscordReporting = chkDiscordReporting.IsChecked == true;
+                Server.ServerPassword = txtServerPassword.Password;
+                Server.UsePortMonitoring = chkUsePortMonitoring.IsChecked == true;
+                Server.ServerPort = int.TryParse(txtServerPort.Text, out var p) ? p : null;
+                Server.PublicIp = txtPublicIp.Text.Trim();
+                Server.DomainName = txtDomainName.Text.Trim();
+            }
+            else
+            {
+                Server = new GameServer(
+                    txtName.Text.Trim(),
+                    txtExecutablePath.Text.Trim(),
+                    txtArguments.Text.Trim(),
+                    txtWorkingDirectory.Text.Trim()
+                )
+                {
+                    ServerType = (ServerType)(cmbServerType.SelectedItem ?? ServerType.Generic),
+                    EnableLaunching = chkEnableLaunching.IsChecked == true,
+                    EnableDiscordReporting = chkDiscordReporting.IsChecked == true,
+                    ServerPassword = txtServerPassword.Password,
+                    UsePortMonitoring = chkUsePortMonitoring.IsChecked == true,
+                    ServerPort = int.TryParse(txtServerPort.Text, out var p) ? p : null,
+                    PublicIp = txtPublicIp.Text.Trim(),
+                    DomainName = txtDomainName.Text.Trim()
+                };
+            }
+
+            DialogResult = true;
+            Close();
+        }
+
+        private void Cancel_Click(object sender, RoutedEventArgs e)
+        {
+            DialogResult = false;
+            Close();
+        }
+    }
+}

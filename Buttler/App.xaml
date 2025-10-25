@@ -1,0 +1,13 @@
+﻿<Application x:Class="Buttler.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Buttler"
+             xmlns:converters="clr-namespace:Buttler.Converters"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <!-- Value Converters -->
+        <converters:StatusToColorConverter x:Key="StatusToColorConverter"/>
+        <converters:StatusToTextConverter x:Key="StatusToTextConverter"/>
+        <converters:NullToBoolConverter x:Key="NullToBoolConverter"/>
+    </Application.Resources>
+</Application>

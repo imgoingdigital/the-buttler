@@ -1,0 +1,283 @@
+<Window x:Class="Buttler.Views.DiscordSettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="Discord Bot Settings" 
+        Height="500" 
+        Width="550"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="#F5F5F5">
+    
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,20">
+            <TextBlock Text="?? Discord Bot Configuration" 
+                       FontSize="20" 
+                       FontWeight="Bold" 
+                       Foreground="#333"/>
+            <TextBlock Text="Configure your Discord bot settings. Changes are saved automatically." 
+                       FontSize="12" 
+                       Foreground="#666"
+                       TextWrapping="Wrap"
+                       Margin="0,5,0,0"/>
+        </StackPanel>
+
+        <!-- Settings -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <!-- Bot Token -->
+                <Border Background="White" 
+                        CornerRadius="8" 
+                        Padding="15"
+                        BorderBrush="#DDD" 
+                        BorderThickness="1"
+                        Margin="0,0,0,15">
+                    <StackPanel>
+                        <TextBlock Text="Bot Token" 
+                                   FontSize="14" 
+                                   FontWeight="SemiBold" 
+                                   Margin="0,0,0,5"/>
+                        <TextBlock Text="Required for Discord bot to function" 
+                                   FontSize="11" 
+                                   Foreground="#666"
+                                   Margin="0,0,0,10"/>
+                        <PasswordBox x:Name="txtBotToken" 
+                                     Height="35" 
+                                     Padding="8"/>
+                        <TextBlock Text="?? Get your bot token from Discord Developer Portal" 
+                                   FontSize="10" 
+                                   Foreground="#888"
+                                   TextWrapping="Wrap"
+                                   Margin="0,5,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Guild ID -->
+                <Border Background="White" 
+                        CornerRadius="8" 
+                        Padding="15"
+                        BorderBrush="#DDD" 
+                        BorderThickness="1"
+                        Margin="0,0,0,15">
+                    <StackPanel>
+                        <TextBlock Text="Guild ID (Optional)" 
+                                   FontSize="14" 
+                                   FontWeight="SemiBold" 
+                                   Margin="0,0,0,5"/>
+                        <TextBlock Text="Speeds up command registration (instant vs 1 hour)" 
+                                   FontSize="11" 
+                                   Foreground="#666"
+                                   Margin="0,0,0,10"/>
+                        <TextBox x:Name="txtGuildId" 
+                                 Height="35" 
+                                 Padding="8"/>
+                        <TextBlock Text="?? Enable Developer Mode in Discord, right-click your server ? Copy ID" 
+                                   FontSize="10" 
+                                   Foreground="#888"
+                                   TextWrapping="Wrap"
+                                   Margin="0,5,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Status Channel ID -->
+                <Border Background="White" 
+                        CornerRadius="8" 
+                        Padding="15"
+                        BorderBrush="#DDD" 
+                        BorderThickness="1"
+                        Margin="0,0,0,15">
+                    <StackPanel>
+                        <TextBlock Text="Status Channel ID" 
+                                   FontSize="14" 
+                                   FontWeight="SemiBold" 
+                                   Margin="0,0,0,5"/>
+                        <TextBlock Text="Channel where server status messages will be posted" 
+                                   FontSize="11" 
+                                   Foreground="#666"
+                                   Margin="0,0,0,10"/>
+                        <TextBox x:Name="txtStatusChannelId" 
+                                 Height="35" 
+                                 Padding="8"/>
+                        <TextBlock Text="?? Right-click your #server-status channel ? Copy ID" 
+                                   FontSize="10" 
+                                   Foreground="#888"
+                                   TextWrapping="Wrap"
+                                   Margin="0,5,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Update Interval -->
+                <Border Background="White" 
+                        CornerRadius="8" 
+                        Padding="15"
+                        BorderBrush="#DDD" 
+                        BorderThickness="1"
+                        Margin="0,0,0,15">
+                    <StackPanel>
+                        <TextBlock Text="Status Update Interval" 
+                                   FontSize="14" 
+                                   FontWeight="SemiBold" 
+                                   Margin="0,0,0,5"/>
+                        <TextBlock Text="How often to refresh status messages (minutes)" 
+                                   FontSize="11" 
+                                   Foreground="#666"
+                                   Margin="0,0,0,10"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Slider x:Name="sliderInterval" 
+                                    Minimum="1" 
+                                    Maximum="30" 
+                                    Value="5"
+                                    TickFrequency="1"
+                                    IsSnapToTickEnabled="True"
+                                    Grid.Column="0"
+                                    VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding ElementName=sliderInterval, Path=Value, StringFormat={}{0:0} min}" 
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       Foreground="#007ACC"
+                                       Grid.Column="1"
+                                       Margin="15,0,0,0"
+                                       MinWidth="60"
+                                       TextAlignment="Right"
+                                       VerticalAlignment="Center"/>
+                        </Grid>
+                        <TextBlock Text="?? Lower values = more frequent updates but higher API usage" 
+                                   FontSize="10" 
+                                   Foreground="#888"
+                                   TextWrapping="Wrap"
+                                   Margin="0,5,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Auto-Start Toggle -->
+                <Border Background="White" 
+                        CornerRadius="8" 
+                        Padding="15"
+                        BorderBrush="#DDD" 
+                        BorderThickness="1"
+                        Margin="0,0,0,15">
+                    <StackPanel>
+                        <CheckBox x:Name="chkAutoStart"
+                                  Content="Automatically start Discord bot on application launch"
+                                  FontSize="12"
+                                  Margin="0,5"/>
+                        <TextBlock Text="?? Bot will connect automatically when Buttler starts" 
+                                   FontSize="10" 
+                                   Foreground="#888"
+                                   TextWrapping="Wrap"
+                                   Margin="0,5,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Info Panel -->
+                <Border Background="#E3F2FD" 
+                        CornerRadius="8" 
+                        Padding="15"
+                        BorderBrush="#90CAF9" 
+                        BorderThickness="1">
+                    <StackPanel>
+                        <TextBlock Text="?? Configuration Storage" 
+                                   FontSize="13" 
+                                   FontWeight="SemiBold" 
+                                   Foreground="#1976D2"
+                                   Margin="0,0,0,8"/>
+                        <TextBlock FontSize="11" 
+                                   Foreground="#1565C0"
+                                   TextWrapping="Wrap">
+                            <Run Text="Settings are saved to:"/>
+                            <LineBreak/>
+                            <Run Text="%AppData%\Buttler\discord-config.json" FontFamily="Consolas"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Buttons -->
+        <StackPanel Grid.Row="2" 
+                    Orientation="Horizontal" 
+                    HorizontalAlignment="Right"
+                    Margin="0,20,0,0">
+            <Button Content="Save &amp; Close" 
+                    Width="120" 
+                    Height="40" 
+                    IsDefault="True"
+                    Click="Save_Click"
+                    Margin="0,0,10,0">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Background" Value="#4CAF50"/>
+                        <Setter Property="Foreground" Value="White"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="{TemplateBinding Background}" 
+                                            CornerRadius="4"
+                                            Padding="15,10">
+                                        <ContentPresenter HorizontalAlignment="Center" 
+                                                        VerticalAlignment="Center"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#45A049"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+            <Button Content="Cancel" 
+                    Width="100" 
+                    Height="40" 
+                    IsCancel="True"
+                    Click="Cancel_Click">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Setter Property="Background" Value="#E0E0E0"/>
+                        <Setter Property="Foreground" Value="#333"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="{TemplateBinding Background}" 
+                                            CornerRadius="4"
+                                            Padding="15,10">
+                                        <ContentPresenter HorizontalAlignment="Center" 
+                                                        VerticalAlignment="Center"/>
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#D0D0D0"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </StackPanel>
+    </Grid>
+</Window>
