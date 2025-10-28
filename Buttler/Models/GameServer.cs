@@ -46,6 +46,8 @@ namespace Buttler.Models
         private string _rconPlayerListCommand;
         private bool _enableDormantShutdown;
         private int _dormantShutdownMinutes;
+        private int? _playerCount;
+        private System.Collections.Generic.List<string>? _playerList;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -356,6 +358,24 @@ namespace Buttler.Models
         {
             get => _dormantShutdownMinutes;
             set { _dormantShutdownMinutes = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Last known player count (cached from periodic telnet queries)
+        /// </summary>
+        public int? PlayerCount
+        {
+            get => _playerCount;
+            set { _playerCount = value; OnPropertyChanged(); }
+        }
+
+        /// <summary>
+        /// Last known player list (cached)
+        /// </summary>
+        public System.Collections.Generic.List<string>? PlayerList
+        {
+            get => _playerList;
+            set { _playerList = value; OnPropertyChanged(); }
         }
 
         public GameServer()

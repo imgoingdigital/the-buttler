@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Buttler.Models;
 using Discord;
 using Discord.WebSocket;
+using System.Text.RegularExpressions;
 
 namespace Buttler.Services
 {
@@ -181,7 +182,7 @@ namespace Buttler.Services
 
             try
             {
-                var embed = BuildStatusEmbed(server);
+                var embed = await BuildStatusEmbedAsync(server);
                 var message = await channel.SendMessageAsync(embed: embed);
 
                 // Store message ID and channel ID
@@ -234,7 +235,7 @@ namespace Buttler.Services
                     return;
                 }
 
-                var embed = BuildStatusEmbed(server);
+                var embed = await BuildStatusEmbedAsync(server);
                 await message.ModifyAsync(msg => msg.Embed = embed);
             }
             catch
@@ -298,11 +299,35 @@ namespace Buttler.Services
             }
         }
 
-        /// <summary>
-        /// Build Discord embed for server status
-        /// </summary>
-        private Embed BuildStatusEmbed(GameServer server)
+        private async Task<(int? Count, List<string>? Names)> GetPlayerInfoAsync(GameServer server)
         {
+            try
+            {
+                using var pm = new PortMonitoringService();
+
+                var (count, names) = await pm.QueryPlayersWithNamesAsync(server, 3);
+
+                if (count.HasValue)
+                {
+                    return (count, names);
+                }
+
+                // Fallback to older helper which returns just count
+                var cnt = await pm.QueryPlayersViaRconAsync(server);
+                return (cnt, null);
+            }
+            catch
+            {
+                return (null, null);
+            }
+        }
+
+        /// <summary>
+        /// Build Discord embed for server status asynchronously (includes player info via telnet)
+        /// </summary>
+        private async Task<Embed> BuildStatusEmbedAsync(GameServer server)
+        {
+            // Reuse existing synchronous logic but insert player info via async call
             // Get custom indicators from config or use defaults
             var runningIndicator = !string.IsNullOrWhiteSpace(_config?.RunningIndicator) ? _config.RunningIndicator : "??";
             var stoppedIndicator = !string.IsNullOrWhiteSpace(_config?.StoppedIndicator) ? _config.StoppedIndicator : "?";
@@ -371,62 +396,78 @@ namespace Buttler.Services
                 }
             }
 
-            // 7DTD-specific server info and Steam connectivity should be shown even if port monitoring is disabled
+            // Insert player count/list for 7DTD when running or when available
             if (server.ServerType == ServerType.SevenDaysToDie)
             {
-                description += "\n**Server Info (7 Days to Die):**\n";
-
                 var displayName = !string.IsNullOrWhiteSpace(server.ServerName) ? server.ServerName : server.Name;
-                description += $"• Name: `{displayName}`\n";
+                description += "\n**Server Info (7 Days to Die):**\n";
+                description += $"? Name: `{displayName}`\n";
 
                 if (!string.IsNullOrWhiteSpace(server.ServerDescription))
-                    description += $"• Description: {server.ServerDescription}\n";
+                    description += $"? Description: {server.ServerDescription}\n";
 
                 if (!string.IsNullOrWhiteSpace(server.ServerWebsiteURL))
-                    description += $"• Website: {server.ServerWebsiteURL}\n";
+                    description += $"? Website: {server.ServerWebsiteURL}\n";
 
                 if (!string.IsNullOrWhiteSpace(server.Region))
-                    description += $"• Region: {server.Region}\n";
+                    description += $"? Region: {server.Region}\n";
 
                 if (!string.IsNullOrWhiteSpace(server.GameWorld))
-                    description += $"• World: {server.GameWorld}\n";
+                    description += $"? World: {server.GameWorld}\n";
 
                 if (!string.IsNullOrWhiteSpace(server.GameDifficulty))
-                    description += $"• Difficulty: {server.GameDifficulty}\n";
+                    description += $"? Difficulty: {server.GameDifficulty}\n";
 
-                // Steam connectivity info (ServerName and Password)
                 description += "\n**Connectivity (via Steam):**\n";
-                description += $"• Server Name: `{displayName}`\n";
+                description += $"? Server Name: `{displayName}`\n";
                 description += !string.IsNullOrWhiteSpace(server.ServerPassword)
-                    ? $"• Password: `{server.ServerPassword}`\n"
-                    : "• Password: `None`\n";
+                    ? $"? Password: `{server.ServerPassword}`\n"
+                    : "? Password: `None`\n";
+
+                // Player info via telnet/listplayers
+                try
+                {
+                    var (count, names) = await GetPlayerInfoAsync(server);
+                    if (count.HasValue)
+                    {
+                        description += $"\n**Players Online:** {count.Value}\n";
+                        if (names != null && names.Count > 0)
+                        {
+                            description += "**Player List:**\n";
+                            foreach (var n in names.Take(25))
+                            {
+                                description += $"- `{n}`\n";
+                            }
+                            if (names.Count > 25)
+                                description += $"...and {names.Count - 25} more\n";
+                        }
+                    }
+                    else
+                    {
+                        description += "\n**Players Online:** Unknown (could not query telnet)\n";
+                    }
+                }
+                catch
+                {
+                    description += "\n**Players Online:** Unknown (error querying telnet)\n";
+                }
             }
             else
             {
-                // For non-7dtd servers, still show Steam connectivity when running
-                if (server.IsRunning)
-                {
-                    description += "\n**Connectivity (via Steam):**\n";
-                    description += $"• Server Name: `{server.Name}`\n";
-                    description += !string.IsNullOrWhiteSpace(server.ServerPassword)
-                        ? $"• Password: `{server.ServerPassword}`\n"
-                        : "• Password: `None`\n";
-                }
+                // For non-7dtd servers, nothing extra
             }
 
-             // Add last started time
-             if (server.LastStarted.HasValue)
-             {
-                 description += $"\n**Last Started:** {server.LastStarted.Value:g}\n";
-             }
+            // Add last started time
+            if (server.LastStarted.HasValue)
+            {
+                description += $"\n**Last Started:** {server.LastStarted.Value:g}\n";
+            }
 
-             // For embed title, prefer ServerName for 7DTD when present
-             var titleName = (server.ServerType == ServerType.SevenDaysToDie && !string.IsNullOrWhiteSpace(server.ServerName))
-                 ? server.ServerName
-                 : server.Name;
+            // For embed title, use the command-responsive name (server.Name)
+            var titleName = server.Name;
 
-             description += $"\n**Last Updated:** <t:{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}:T>\n";
-             description += $"*Refreshes every {_refreshIntervalMinutes} minute(s)*";
+            description += $"\n**Last Updated:** <t:{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}:T>\n";
+            description += $"*Refreshes every {_refreshIntervalMinutes} minute(s)*";
 
             var embed = new EmbedBuilder()
                 .WithTitle($"?? {titleName}")
@@ -458,7 +499,7 @@ namespace Buttler.Services
                 try
                 {
                     // Create status message for each server
-                    var embed = BuildStatusEmbed(server);
+                    var embed = await BuildStatusEmbedAsync(server);
                     await channel.SendMessageAsync(embed: embed);
                     await Task.Delay(500); // Avoid rate limits
                 }
@@ -474,7 +515,7 @@ namespace Buttler.Services
         /// </summary>
         public async Task SendServerStatusAsync(IMessageChannel channel, GameServer server, bool updateMainStatus = true)
         {
-            var embed = BuildStatusEmbed(server);
+            var embed = await BuildStatusEmbedAsync(server);
             await channel.SendMessageAsync(embed: embed);
 
             // If this is in the status channel and server has reporting enabled, create new main status

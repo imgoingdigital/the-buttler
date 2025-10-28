@@ -487,5 +487,77 @@ namespace Buttler.Views
                  }
              }
          }
+
+        private async void TestTelnetList_Click(object sender, RoutedEventArgs e)
+        {
+            var host = txtRconHost.Text.Trim();
+            if (!int.TryParse(txtRconPort.Text.Trim(), out var port))
+            {
+                MessageBox.Show("Please enter a valid telnet port.", "Invalid Port", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var server = new GameServer
+            {
+                RconEnabled = chkTelnetEnabled.IsChecked == true,
+                RconHost = host,
+                RconPort = port,
+                RconPassword = txtRconPassword.Password
+            };
+
+            try
+            {
+                var svc = new PortMonitoringService();
+                var resp = await svc.SendRconCommandAsync(server, string.IsNullOrWhiteSpace(server.RconPlayerListCommand) ? "listplayers" : server.RconPlayerListCommand, 5);
+                if (string.IsNullOrWhiteSpace(resp))
+                {
+                    MessageBox.Show("No response received (timeout or connection failed).", "Telnet Test", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+                else
+                {
+                    MessageBox.Show(resp, "Telnet listplayers response", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error testing telnet: {ex.Message}", "Telnet Test", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private async void TestTelnetShutdown_Click(object sender, RoutedEventArgs e)
+        {
+            var host = txtRconHost.Text.Trim();
+            if (!int.TryParse(txtRconPort.Text.Trim(), out var port))
+            {
+                MessageBox.Show("Please enter a valid telnet port.", "Invalid Port", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var server = new GameServer
+            {
+                RconEnabled = chkTelnetEnabled.IsChecked == true,
+                RconHost = host,
+                RconPort = port,
+                RconPassword = txtRconPassword.Password
+            };
+
+            try
+            {
+                var svc = new PortMonitoringService();
+                var resp = await svc.SendRconCommandAsync(server, "shutdown", 5);
+                if (string.IsNullOrWhiteSpace(resp))
+                {
+                    MessageBox.Show("No response received (timeout or connection failed). Server may still be running.", "Telnet Shutdown", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+                else
+                {
+                    MessageBox.Show(resp, "Telnet shutdown response", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error testing telnet shutdown: {ex.Message}", "Telnet Shutdown", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
     }
 }

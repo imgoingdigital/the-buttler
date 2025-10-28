@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Buttler.Services
@@ -19,6 +20,9 @@ namespace Buttler.Services
         private readonly Dictionary<string, Process> _processes;
         private readonly PortMonitoringService _portMonitor;
 
+        private CancellationTokenSource? _playerPollerCts;
+        private Task? _playerPollerTask;
+
         public event EventHandler<GameServer>? ServerStarted;
         public event EventHandler<GameServer>? ServerStopped;
         public event EventHandler<string>? ErrorOccurred;
@@ -32,6 +36,16 @@ namespace Buttler.Services
             _processes = new Dictionary<string, Process>();
             _portMonitor = new PortMonitoringService();
 
+            // Start dormant monitor (periodic player checks + auto-shutdown)
+            try
+            {
+                _portMonitor.StartDormantMonitor(this, TimeSpan.FromSeconds(30));
+            }
+            catch
+            {
+                // ignore if monitor fails to start
+            }
+
             // Set config path to %AppData%\Buttler\servers.json
             string appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             string buttlerFolder = Path.Combine(appDataPath, "Buttler");
@@ -39,6 +53,9 @@ namespace Buttler.Services
             _configPath = Path.Combine(buttlerFolder, "servers.json");
 
             LoadServers();
+
+            // Start player poller for background player tracking
+            StartPlayerPoller(TimeSpan.FromSeconds(30));
         }
 
         public void RegisterServer(GameServer server)
@@ -83,6 +100,14 @@ namespace Buttler.Services
                                 server.GameWorld = cfg.GameWorld;
                             if (string.IsNullOrWhiteSpace(server.GameDifficulty) && !string.IsNullOrWhiteSpace(cfg.GameDifficulty))
                                 server.GameDifficulty = cfg.GameDifficulty;
+
+                            // Load telnet/RCON settings into GameServer if not already provided
+                            if (cfg.TelnetEnabled)
+                                server.RconEnabled = true;
+                            if (!server.RconPort.HasValue && cfg.TelnetPort.HasValue)
+                                server.RconPort = cfg.TelnetPort;
+                            if (string.IsNullOrWhiteSpace(server.RconPassword) && !string.IsNullOrWhiteSpace(cfg.TelnetPassword))
+                                server.RconPassword = cfg.TelnetPassword;
                         }
                     }
                 }
@@ -356,27 +381,77 @@ namespace Buttler.Services
                 {
                     Log($"Attempting to stop server '{server.Name}' by finding process using port {server.ServerPort.Value}...");
                     
-                    // Find and kill process using the port
-                    var processId = _portMonitor.GetProcessIdUsingPort(server.ServerPort.Value);
-                    if (processId.HasValue)
+                    // Prefer graceful shutdown via RCON/telnet if enabled
+                    if (server.RconEnabled && !string.IsNullOrWhiteSpace(server.RconHost) && server.RconPort.HasValue)
                     {
                         try
                         {
-                            var proc = Process.GetProcessById(processId.Value);
-                            Log($"Found process {processId.Value} ({proc.ProcessName}) using port {server.ServerPort.Value}");
-                            proc.Kill();
-                            proc.WaitForExit(5000);
-                            serverStopped = true;
-                            Log($"Successfully stopped process {processId.Value}");
+                            // Run async send on threadpool and wait with timeout to avoid deadlock on sync context
+                            var sendTask = Task.Run(() => _portMonitor.SendRconCommandAsync(server, "shutdown"));
+                            string? resp = null;
+                            if (sendTask.Wait(TimeSpan.FromSeconds(5)))
+                            {
+                                resp = sendTask.Result;
+                                Log($"Sent shutdown via RCON for '{server.Name}' (response length: { (resp?.Length ?? 0) })");
+                            }
+                            else
+                            {
+                                Log($"RCON shutdown timed out for '{server.Name}'.");
+                            }
+                            
+                            // Verify process by port
+                            var processId = _portMonitor.GetProcessIdUsingPort(server.ServerPort.Value);
+                            if (processId.HasValue)
+                            {
+                                try
+                                {
+                                    var proc = Process.GetProcessById(processId.Value);
+                                    Log($"Found process {processId.Value} ({proc.ProcessName}) using port {server.ServerPort.Value}");
+                                    proc.Kill();
+                                    proc.WaitForExit(5000);
+                                    serverStopped = true;
+                                    Log($"Successfully stopped process {processId.Value}");
+                                }
+                                catch (Exception ex)
+                                {
+                                    Log($"Failed to kill process {processId.Value}: {ex.Message}");
+                                }
+                            }
+                            else
+                            {
+                                Log($"No process found using port {server.ServerPort.Value} after RCON shutdown. Assuming stopped.");
+                                serverStopped = true;
+                            }
                         }
                         catch (Exception ex)
                         {
-                            Log($"Failed to kill process {processId.Value}: {ex.Message}");
+                            Log($"RCON shutdown failed: {ex.Message}. Falling back to port-kill.");
                         }
                     }
                     else
                     {
-                        Log($"No process found using port {server.ServerPort.Value}");
+                        // Find and kill process using the port
+                        var processId = _portMonitor.GetProcessIdUsingPort(server.ServerPort.Value);
+                        if (processId.HasValue)
+                        {
+                            try
+                            {
+                                var proc = Process.GetProcessById(processId.Value);
+                                Log($"Found process {processId.Value} ({proc.ProcessName}) using port {server.ServerPort.Value}");
+                                proc.Kill();
+                                proc.WaitForExit(5000);
+                                serverStopped = true;
+                                Log($"Successfully stopped process {processId.Value}");
+                            }
+                            catch (Exception ex)
+                            {
+                                Log($"Failed to kill process {processId.Value}: {ex.Message}");
+                            }
+                        }
+                        else
+                        {
+                            Log($"No process found using port {server.ServerPort.Value}");
+                        }
                     }
                 }
 
@@ -623,6 +698,14 @@ namespace Buttler.Services
                             server.GameWorld = cfg.GameWorld;
                         if (string.IsNullOrWhiteSpace(server.GameDifficulty) && !string.IsNullOrWhiteSpace(cfg.GameDifficulty))
                             server.GameDifficulty = cfg.GameDifficulty;
+
+                        // Load telnet/RCON settings if not present
+                        if (cfg.TelnetEnabled)
+                            server.RconEnabled = true;
+                        if (!server.RconPort.HasValue && cfg.TelnetPort.HasValue)
+                            server.RconPort = cfg.TelnetPort;
+                        if (string.IsNullOrWhiteSpace(server.RconPassword) && !string.IsNullOrWhiteSpace(cfg.TelnetPassword))
+                            server.RconPassword = cfg.TelnetPassword;
                     }
                 }
                 catch
@@ -633,6 +716,101 @@ namespace Buttler.Services
 
             // Save after loading values
             SaveServers();
+        }
+
+        public void StartPlayerPoller(TimeSpan interval)
+        {
+            if (_playerPollerTask != null && !_playerPollerTask.IsCompleted)
+                return; // already running
+
+            _playerPollerCts = new CancellationTokenSource();
+            var ct = _playerPollerCts.Token;
+            _playerPollerTask = Task.Run(async () =>
+            {
+                int loopCounter = 0;
+                while (!ct.IsCancellationRequested)
+                {
+                    try
+                    {
+                        var serversToPoll = _servers.Where(s => s.ServerType == ServerType.SevenDaysToDie && s.RconEnabled).ToList();
+                        using var pm = new PortMonitoringService();
+
+                        foreach (var srv in serversToPoll)
+                        {
+                            try
+                            {
+                                var (count, names) = await pm.QueryPlayersWithNamesAsync(srv, 5);
+
+                                bool changed = false;
+
+                                if (count.HasValue)
+                                {
+                                    if (srv.PlayerCount != count.Value)
+                                    {
+                                        srv.PlayerCount = count.Value;
+                                        changed = true;
+                                    }
+
+                                    if (names != null)
+                                    {
+                                        srv.PlayerList = names;
+                                        changed = true;
+                                    }
+
+                                    if (count.Value > 0)
+                                    {
+                                        // update LastPlayerSeen when players present
+                                        var prev = srv.LastPlayerSeen;
+                                        srv.LastPlayerSeen = DateTime.UtcNow;
+                                        if (prev != srv.LastPlayerSeen) changed = true;
+                                    }
+                                }
+
+                                // Periodic persistence every 10 loops or if changed
+                                if (changed || (loopCounter % 10 == 0))
+                                {
+                                    try { SaveServers(); } catch { }
+                                }
+
+                                // Small delay between servers to avoid bursts
+                                await Task.Delay(200, ct);
+                            }
+                            catch
+                            {
+                                // ignore per-server errors
+                            }
+
+                            if (ct.IsCancellationRequested)
+                                break;
+                        }
+                    }
+                    catch
+                    {
+                        // ignore outer errors
+                    }
+
+                    loopCounter++;
+                    try
+                    {
+                        await Task.Delay(interval, ct);
+                    }
+                    catch (TaskCanceledException)
+                    {
+                        break;
+                    }
+                }
+            }, ct);
+        }
+
+        public void StopPlayerPoller()
+        {
+            try
+            {
+                _playerPollerCts?.Cancel();
+            }
+            catch { }
+            _playerPollerTask = null;
+            _playerPollerCts = null;
         }
     }
 }

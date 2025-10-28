@@ -296,6 +296,19 @@
 
                     <TextBlock Text="Telnet Password (Optional):" FontWeight="SemiBold" Margin="0,5,0,2"/>
                     <PasswordBox x:Name="txtRconPassword" Height="28"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="btnTestListPlayers" Content="Test listplayers" Width="140" Height="28" Click="TestTelnetList_Click" Margin="0,0,8,0"/>
+                        <Button x:Name="btnTestShutdown" Content="Test shutdown" Width="120" Height="28" Click="TestTelnetShutdown_Click"/>
+                    </StackPanel>
+
+                    <!-- Dormant shutdown settings -->
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0" VerticalAlignment="Center">
+                        <CheckBox x:Name="chkEnableDormantShutdown" Content="Enable Dormant Shutdown" Margin="0,0,10,0"/>
+                        <TextBlock Text="After (minutes):" VerticalAlignment="Center" Margin="10,0,6,0"/>
+                        <TextBox x:Name="txtDormantMinutes" Width="60" Height="24" Padding="4"/>
+                        <TextBlock Text="(default 30)" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="11" Foreground="#666"/>
+                    </StackPanel>
                 </StackPanel>
             </StackPanel>
         </Grid>
